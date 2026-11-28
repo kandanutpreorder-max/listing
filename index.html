@@ -315,6 +315,10 @@ a{color:var(--brand)}a.btn{text-decoration:none}
       <div id="nNow" style="margin-top:12px;text-align:center"></div>
     </div>
     <div class="card" style="background:#1e1b4b;color:#c7d2fe;font-size:13px">
+      ✂️ ตัวตัดพื้นหลัง (จำไว้ในเครื่องนี้): <select id="cutPref" style="max-width:240px"><option value="birefnet">ละเอียด BiRefNet (แนะนำบนคอม)</option><option value="std">มาตรฐาน (เร็ว เหมาะมือถือ)</option></select>
+      <div class="hint" style="color:#a5b4fc;margin:4px 0 0">BiRefNet ขอบเนียนกว่า ครั้งแรกโหลด ~115 MB ช้ากว่าเล็กน้อย ถ้าเครื่องรันไม่ไหวจะสลับเป็นมาตรฐานให้เอง</div>
+    </div>
+    <div class="card" style="background:#1e1b4b;color:#c7d2fe;font-size:13px">
       • เสียบสายชาร์จไว้ และเปิดหน้านี้ค้างไว้ (ปิดจอเองไม่ได้ ระบบกันจอดับให้)<br>
       • แนะนำใช้คอมพิวเตอร์ + Chrome จะเร็วกว่ามือถือ<br>
       • สินค้าที่ถ่ายเพิ่มระหว่างคืน ระบบจะหยิบมาทำต่อเอง<br>
@@ -996,12 +1000,40 @@ async function bgLib(){
   return BGLIB;
 }
 let BG_DEVICE=null;
+/* ตัวตัดที่เลือก: คอมใช้ BiRefNet เป็นค่าเริ่มต้น, มือถือใช้ตัวมาตรฐาน */
+function cutPref(){let v='';try{v=localStorage.getItem('cutPref')||''}catch(e){}if(!v)v=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)?'std':'birefnet';return v}
+let BIREF=null,BIREF_FAIL=false;
+async function birefMask(cv){
+  if(!BIREF){BIREF=(async()=>{
+    const T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+    const id='onnx-community/BiRefNet_lite-ONNX',prog=p=>{if(p&&p.status==='progress'&&p.total)setProg(`<span class="spin"></span> กำลังโหลดตัวตัด BiRefNet ${Math.round(p.loaded/p.total*100)}%`)};
+    let model=null;
+    for(const o of ('gpu' in navigator?[{device:'webgpu',dtype:'fp16'},{device:'webgpu',dtype:'fp32'}]:[]).concat([{device:'wasm',dtype:'fp32'}])){
+      try{model=await T.AutoModel.fromPretrained(id,Object.assign({progress_callback:prog},o));break}catch(e){console.warn('BiRefNet',o,e)}}
+    if(!model)throw new Error('เครื่องนี้รัน BiRefNet ไม่ได้');
+    const proc=await T.AutoProcessor.fromPretrained(id);
+    return {T,model,proc};})();
+    BIREF.catch(()=>{BIREF=null});}
+  const {T,model,proc}=await BIREF;
+  setProg('<span class="spin"></span> กำลังตัดพื้นหลัง (BiRefNet)...');
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  const image=await T.RawImage.fromBlob(blob);
+  const {pixel_values}=await proc(image);
+  const out=await model({input_image:pixel_values});
+  const t=out.output_image||Object.values(out)[0];
+  const dims=t.dims,h=dims[dims.length-2],w=dims[dims.length-1],src=t.data;
+  let mn=Infinity,mx=-Infinity;for(let i=0;i<w*h;i+=31){const v=src[i];if(v<mn)mn=v;if(v>mx)mx=v}
+  const sig=mn<-.01||mx>1.01;   // ถ้ายังเป็นค่าดิบ → แปลงเป็น 0..1
+  const m=document.createElement('canvas');m.width=w;m.height=h;const x=m.getContext('2d'),id=x.createImageData(w,h);
+  for(let i=0;i<w*h;i++){let v=src[i];if(sig)v=1/(1+Math.exp(-v));const g=Math.max(0,Math.min(255,Math.round(v*255)));id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=g;id.data[i*4+3]=255}
+  x.putImageData(id,0,0);return m;
+}
 async function getCut(fid,model){
   if(!fid)throw new Error('ไม่มีรูปถ่ายจริง');
-  model=model||BOOT.cutModel||'isnet_fp16';const key=fid+'|'+model;
+  model=model||(cutPref()==='birefnet'&&!BIREF_FAIL?'birefnet':(BOOT.cutModel||'isnet_fp16'));const key=fid+'|'+model;
   if(CUT[key])return CUT[key];
-  setProg('<span class="spin"></span> กำลังเตรียมตัวตัดพื้นหลัง (ครั้งแรกโหลดประมาณ 80 MB ควรใช้ Wi-Fi)...');
-  const removeBg=await bgLib();
+  setProg('<span class="spin"></span> กำลังเตรียมตัวตัดพื้นหลัง (ครั้งแรกโหลดประมาณ 80-115 MB ควรใช้ Wi-Fi)...');
+  const removeBg=model==='birefnet'?null:await bgLib();
   // ตัวตัดดูรูปที่ ~1024px → ส่งรูปย่อไปหา "หน้ากาก" แล้วขยายหน้ากากกลับมาใช้กับรูปจริงความละเอียดสูง (ขอบคมกว่าเดิม)
   const im0=await loadImg(await dataUrl(fid)),M=Math.max(im0.naturalWidth,im0.naturalHeight),k=Math.min(1,1024/M);
   const c0=document.createElement('canvas');c0.width=Math.round(im0.naturalWidth*k);c0.height=Math.round(im0.naturalHeight*k);c0.getContext('2d').drawImage(im0,0,0,c0.width,c0.height);
@@ -1009,6 +1041,11 @@ async function getCut(fid,model){
   const cfg=(dev,type)=>({model,device:dev,output:{format:'image/png',type},progress:(kk,c,t)=>{
     if(String(kk).startsWith('fetch')&&t)setProg(`<span class="spin"></span> กำลังโหลดตัวตัดพื้นหลัง ${Math.round(c/t*100)}%`);
     else setProg('<span class="spin"></span> กำลังตัดพื้นหลัง...');}});
+  if(model==='birefnet'){
+    try{const mk=await birefMask(c0);setProg('<span class="spin"></span> กำลังเก็บขอบให้เนียน...');await new Promise(r=>setTimeout(r,0));
+      const ref=matteFull(im0,mk,Math.min(1,2000/M)),q=alphaQuality(ref),cut=trimAlpha(ref);cut.q=q;CUT[key]=cut;setProg('');return cut}
+    catch(e){console.warn(e);BIREF_FAIL=true;toast('BiRefNet ใช้ไม่ได้ในเครื่องนี้ → สลับเป็นตัวตัดมาตรฐาน',4000);return getCut(fid,BOOT.cutModel||'isnet_fp16')}
+  }
   let blob;
   if(BG_DEVICE===null)BG_DEVICE=('gpu' in navigator)?'gpu':'cpu';   // ใช้การ์ดจอ (WebGPU) ถ้ามี เร็วกว่า 3-10 เท่า
   const go=async dev=>{try{return await removeBg(src,cfg(dev,'mask'))}catch(e){if(/type|mask/i.test(String(e&&e.message)))return removeBg(src,cfg(dev,'foreground'));throw e}};
@@ -1038,7 +1075,7 @@ function alphaQuality(c){
 }
 /* ลองหลายรูป/หลายตัวตัด จนกว่าจะผ่าน — ไม่ผ่านเลยใช้อันที่ดีที่สุดแล้วติดธงให้ตรวจ */
 async function bestCut(id,photos,log){
-  const models=[...new Set([BOOT.cutModel||'isnet_fp16','isnet'])];
+  const models=[...new Set([cutPref()==='birefnet'&&!BIREF_FAIL?'birefnet':(BOOT.cutModel||'isnet_fp16'),BOOT.cutModel||'isnet_fp16','isnet'])].slice(0,2);
   const tries=photos.slice(0,3).map((f,i)=>[f,i,models[0]]);
   if(models[1]){tries.push([photos[0],0,models[1]]);if(photos[1])tries.push([photos[1],1,models[1]])}
   let best=null;
@@ -1673,6 +1710,7 @@ async function nightLoop(){
   }
 }
 $('#btnNight').onclick=()=>{if(!NIGHT)nightLoop()};
+if($('#cutPref')){$('#cutPref').value=cutPref();$('#cutPref').onchange=e=>{try{localStorage.setItem('cutPref',e.target.value)}catch(x){}BIREF_FAIL=false;toast('เปลี่ยนตัวตัดพื้นหลังแล้ว')}}
 $('#nStop').onclick=()=>{NIGHT=false;try{WAKE&&WAKE.release()}catch(e){}WAKE=null;nlog('หยุดแล้ว');$('#night').classList.add('hidden');loadList()};
 
 applyLang();renderThumbs();
