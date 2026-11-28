@@ -1401,7 +1401,11 @@ function matteFull(im0,mk,kf,shape){
   if(shape!=='edge'){
     let l=W,t=H,r=-1,b=-1;for(let y=0;y<H;y+=2)for(let i=0;i<W;i+=2)if(A[y*W+i]>.5){if(i<l)l=i;if(i>r)r=i;if(y<t)t=y;if(y>b)b=y}
     const m=.03,touch=(l<W*m)+(r>W*(1-m))+(t<H*m)+(b>H*(1-m)),area=r<0?0:(r-l)*(b-t)/(W*H);
-    if(shape==='whole'||(touch>=3&&area>.55)||area>.88){A.fill(1);c.whole=true}
+    let nb=0,nw=0,ns=0;for(let i=0;i<N;i+=7){const v=A[i];if(v<.06)nb++;else if(v<.5)nw++;ns++}
+    const bgF=nb/ns,weakF=nw/ns,unreliable=!solidFill&&(multi||weakF>.12);
+    // ใช้ทั้งรูปเฉพาะเมื่อ "แทบไม่มีพื้นหลังเหลือ" หรือ สินค้าเต็มเฟรม + ตัวตัดจับได้เป็นเสี่ยงๆ (เช่น กระดานที่ตัวตัดเห็นแค่ลาย)
+    // สินค้าชิ้นใหญ่ชนขอบรูปแต่ตัวตัดจับได้ชัดเป็นชิ้นเดียว → ตัดตามปกติ (เดิมใช้ทั้งรูป ทำให้ดูเหมือน "ไม่ได้ตัด")
+    if(shape==='whole'||bgF<.06||(touch>=3&&area>.55&&unreliable)){A.fill(1);c.whole=true}
   }
   x.drawImage(im0,0,0,W,H);const img=x.getImageData(0,0,W,H),d=img.data;
   // เก็บขอบให้ "เกาะ" ขอบจริงของสินค้าในรูปความละเอียดสูง (guided filter เฉพาะแถบขอบ) — หน้ากากจากรูปย่อจะไม่เบลอ/ล้นขอบ
