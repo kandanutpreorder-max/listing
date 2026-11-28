@@ -971,8 +971,12 @@ function priceRefHtml(r,c){
   return `<div class="note" style="background:#ecfdf5">💰 <b>ราคาอ้างอิงตลาด</b> <span class="hint">${r.mode==='deep'?'จากประกาศจริง '+(r.n||0)+' รายการ':'ประมาณการ (ยังไม่ได้ค้นละเอียด)'} · ${esc(r.checked_at||'')}</span><br>
     ${top||'ยังไม่เจอราคาชัดเจน'}
     ${has('suggested_thb')?`<br>แนะนำตั้ง <b>${baht(r.suggested_thb)}</b> <button class="btn sm" id="usePrice" data-v="${Math.round(r.suggested_thb)}" style="margin-left:6px">ใช้ราคานี้</button>`:''}
+    ${r.by?`<div class="hint">🔎 ค้นด้วย: ${esc(r.by)}${r.identified?` · AI อ่านจากรูปได้ว่า <b>${esc(r.identified)}</b>`:''}</div>`:''}
+    ${r.lens&&(r.lens.titles||[]).length?`<div class="hint">📷 Google Lens เจอภาพคล้าย ${r.lens.n||0} รายการ เช่น ${r.lens.titles.map(esc).join(' · ')}</div>`:''}${r.lens&&r.lens.err?`<div class="hint">📷 Google Lens: ${esc(r.lens.err)}</div>`:''}
+    ${r.mode==='deep'&&!r.lens?`<div class="hint">อยากค้นด้วยรูปแบบ Google Lens ด้วย: ใส่ SERPAPI_KEY ในชีต "ตั้งค่า" (serpapi.com ฟรี 250 ครั้ง/เดือน)</div>`:''}
     ${r.basis?`<div class="hint">${esc(r.basis)}</div>`:''}${why?`<div class="hint">(${esc(why)} — กด 🔄 ลองใหม่ หรือกดปุ่มค้นเองด้านล่าง)</div>`:''}
     ${L.length?`<details style="margin-top:6px"><summary>ดูประกาศที่เจอ ${L.length} รายการ</summary>${L.map(x=>`<div class="hint" style="margin:4px 0">${x.url?`<a href="${esc(x.url)}" target="_blank">`:''}<b>${baht(x.price_thb)}</b> · ${esc(x.source)}${x.used?' · มือสอง':''}${x.market==='JP'?' · 🇯🇵':''}${/ใกล้เคียง/.test(x.match||'')?' · รุ่นใกล้เคียง':''}<br>${esc(String(x.title||'').slice(0,80))}${x.url?'</a>':''}</div>`).join('')}
+      ${(r.queries||[]).length?`<div class="hint">คำค้นที่ AI ใช้: ${r.queries.map(q=>'“'+esc(q)+'”').join(' · ')}</div>`:''}
       ${(r.sources||[]).length?`<div class="hint">แหล่งที่ค้น: ${r.sources.map(x=>`<a href="${esc(x.url)}" target="_blank">${esc(x.title||'ลิงก์')}</a>`).join(' · ')}</div>`:''}</details>`:''}
     ${refresh}${links}</div>`;
 }function promptsHtml(c){
