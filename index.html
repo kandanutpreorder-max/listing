@@ -690,14 +690,31 @@ async function sendCombined(ids){
   const A=aiSite(),bar=$('#batchBar');bar.classList.remove('hidden');bar.innerHTML='<span class="spin"></span> กำลังเตรียมรูป...';
   const ps=[];for(const id of ids){try{const p=await run('getProduct',id);if((p.photosArr||[])[0])ps.push(p)}catch(e){}}
   if(!ps.length){bar.classList.add('hidden');return toast('ไม่มีรูปจริงในรายการที่เลือก')}
-  const prompt=`I attached ${ps.length} product photos, numbered in order (1.jpg = product 1, 2.jpg = product 2, ...). Each photo is a DIFFERENT product - never mix details between them.
-For EACH photo, create a separate clean e-commerce product image of that exact product on a pure white background. Keep every product exactly the same as its photo: same shape, colors, and all printed text, labels and logos unchanged. Show the whole product, soft natural shadow, square 1:1.
-Make one image per product, in order, starting with product 1. Label each result with its number.
-`+ps.map((p,k)=>`${k+1}. ${p.name||p.title_shopee||p.id}`).join('\n');
+  const nm=p=>String(p.name||p.title_shopee||p.id).replace(/\s+/g,' ').slice(0,70);
+  const prompt=`ฉันแนบรูปสินค้า ${ps.length} รูป แต่ละรูปมี "ป้ายตัวเลขสีแดง" ที่มุมซ้ายบน (1, 2, 3, ...) ใช้บอกว่าเป็นสินค้าลำดับไหน — ให้ดูเลขบนป้าย ไม่ต้องดูลำดับไฟล์
+แต่ละรูปเป็นสินค้าคนละชิ้น ห้ามเอารายละเอียดของสินค้าแต่ละชิ้นมาปนกัน
+
+รายการ:
+${ps.map((p,k)=>`${k+1}. ${nm(p)}`).join('\n')}
+
+งาน: ทำรูปใหม่ "แยกทีละสินค้า" เรียงตามเลข เริ่มจากเลข 1 แล้ว 2, 3 ... จนครบ
+- พื้นหลังสีขาวล้วน สำหรับขายออนไลน์ ภาพจัตุรัส 1:1
+- สินค้าต้องเหมือนรูปจริงทุกอย่าง: รูปทรง สี ตัวหนังสือ ฉลาก โลโก้ ห้ามเปลี่ยน
+- เห็นสินค้าทั้งชิ้น มีเงานุ่มๆ ด้านล่าง
+- ลบป้ายตัวเลขสีแดงออก ห้ามมีป้ายเลขในรูปที่ทำ
+- ก่อนแต่ละรูป ให้พิมพ์บอกเลขและชื่อสินค้าของรูปนั้น
+ถ้าทำไม่ครบในครั้งเดียว ฉันจะพิมพ์ "ต่อ" ให้ทำเลขถัดไป`;
+  try{await navigator.clipboard.writeText(prompt)}catch(e){}   // คัดลอกไว้ด้วย เผื่อช่องพิมพ์ว่าง → Ctrl+V
   const win=window.open(A.k==='chatgpt'?A.url+'?q='+encodeURIComponent(prompt):A.url,'_blank');
-  if(A.k!=='chatgpt')PENDING_PROMPT=prompt;
-  for(let k=0;k<ps.length;k++){const a=document.createElement('a');a.href=await dataUrl(ps[k].photosArr[0]);a.download=(k+1)+'.jpg';a.click();await new Promise(r=>setTimeout(r,350))}
-  toast(`⬇️ ดาวน์โหลดรูป 1-${ps.length}.jpg แล้ว → เปิดโฟลเดอร์ดาวน์โหลด เลือกทั้งหมดแล้วลากใส่ ${A.name}`+(A.k==='chatgpt'?' (prompt ใส่ให้แล้ว) กด Enter':' แล้วกลับมาที่แอป ระบบจะคัดลอก prompt ให้')+' — ถ้า Chrome ถามให้กด "อนุญาตดาวน์โหลดหลายไฟล์"',12000);
+  // ดาวน์โหลดรูปพร้อม "ป้ายเลข" ติดบนรูป → ลากใส่ลำดับไหนก็ได้ AI ดูเลขบนป้ายเอง
+  for(let k=0;k<ps.length;k++){
+    const im=await loadImg(await dataUrl(ps[k].photosArr[0])),sc=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);
+    const r=Math.max(18,Math.round(Math.min(c.width,c.height)*.09));x.fillStyle='#dc2626';x.beginPath();x.arc(r*1.25,r*1.25,r,0,7);x.fill();x.lineWidth=Math.max(2,r*.12);x.strokeStyle='#fff';x.stroke();
+    x.fillStyle='#fff';x.font=`bold ${Math.round(r*1.15)}px sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(String(k+1),r*1.25,r*1.3);
+    const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.9)),u=URL.createObjectURL(bl);setTimeout(()=>URL.revokeObjectURL(u),60000);const a=document.createElement('a');a.href=u;a.download=`${k+1}-${ps[k].id}.jpg`;a.click();await new Promise(r=>setTimeout(r,350));
+  }
+  toast(`⬇️ ดาวน์โหลดรูปพร้อมป้ายเลข 1-${ps.length} แล้ว → ลากไฟล์ทั้งหมดใส่ ${A.name} (ลำดับไหนก็ได้)`+(A.k==='chatgpt'?' — prompt อยู่ในช่องพิมพ์แล้ว (ถ้าว่างกด Ctrl+V) แล้วกด Enter':' แล้วกด Ctrl+V วาง prompt กด Enter')+' · Chrome ถามให้กด "อนุญาตดาวน์โหลดหลายไฟล์"',14000);
   if(!win)toast('เบราว์เซอร์บล็อกการเปิดแท็บ — อนุญาตป๊อปอัปให้เว็บนี้',6000);
   BATCH={ids:ps.map(p=>p.id),i:0,combined:true};renderBatch();
 }
@@ -710,7 +727,7 @@ async function renderBatch(){
   BATCH.p=p;const f=(p.photosArr||[])[0];if(f)dataUrl(f).catch(()=>{});
   const scene=(p.prompts||[])[0]&&p.prompts[0].prompt_en;
   b.innerHTML=`<div style="flex:1 1 100%"><b>${BATCH.i+1}/${BATCH.ids.length}</b> ${esc(p.name||p.title_shopee||id)}</div>
-    ${BATCH.combined?'<span class="hint" style="color:#fed7aa;margin:0">ส่งรวมแล้ว — ได้รูปชิ้นนี้แล้ววางทีละชิ้น ↓</span>':`<button class="btn sm" id="bWhite">📤 พื้นขาว</button>${scene?'<button class="btn sm" id="bScene">📤 ฉากเข้ากับสินค้า</button>':''}`}
+    ${BATCH.combined?'<span class="hint" style="color:#fed7aa;margin:0">ส่งรวมแล้ว — รอรูปเลข '+(BATCH.i+1)+' จาก AI แล้ววาง ↓</span>':`<button class="btn sm" id="bWhite">📤 พื้นขาว</button>${scene?'<button class="btn sm" id="bScene">📤 ฉากเข้ากับสินค้า</button>':''}`}
     <button class="btn sm ok" id="bPaste">📥 วางรูปที่ได้</button><button class="btn sm" id="bNext">ข้าม ▶</button><button class="btn sm" id="bStop">ปิด</button>
     <div class="hint" style="flex:1 1 100%;color:#fed7aa;margin:0">กด 📤 → ที่ ${A.name} คลิกช่องพิมพ์ Ctrl+V แล้ว Enter → ได้รูปแล้วคลิกขวาคัดลอกรูป → กลับมากด 📥 (ระบบทำพื้นขาว+กรอบ+ป้ายให้)</div>`;
   const send=async pr=>{if(!f)return toast('สินค้านี้ไม่มีรูปจริง');await sendPhoto(f,pr)};
