@@ -315,8 +315,8 @@ a{color:var(--brand)}a.btn{text-decoration:none}
       <div id="nNow" style="margin-top:12px;text-align:center"></div>
     </div>
     <div class="card" style="background:#1e1b4b;color:#c7d2fe;font-size:13px">
-      ✂️ ตัวตัดพื้นหลัง (จำไว้ในเครื่องนี้): <select id="cutPref" style="max-width:240px"><option value="birefnet">ละเอียด BiRefNet (แนะนำบนคอม)</option><option value="std">มาตรฐาน (เร็ว เหมาะมือถือ)</option></select>
-      <div class="hint" style="color:#a5b4fc;margin:4px 0 0">BiRefNet ขอบเนียนกว่า ครั้งแรกโหลด ~115 MB ช้ากว่าเล็กน้อย ถ้าเครื่องรันไม่ไหวจะสลับเป็นมาตรฐานให้เอง</div>
+      ✂️ ตัวตัดพื้นหลัง (จำไว้ในเครื่องนี้): <select id="cutPref" style="max-width:240px"><option value="std">มาตรฐาน (แนะนำ)</option><option value="birefnet">ละเอียด BiRefNet (ทดลอง ต้องมีการ์ดจอแยก)</option></select>
+      <div class="hint" style="color:#a5b4fc;margin:4px 0 0">BiRefNet ขอบเนียนกว่า แต่หนักมาก คอมที่ไม่มีการ์ดจอแยกอาจทำให้ Chrome ค้าง — ใช้มาตรฐานไว้ก่อน</div>
     </div>
     <div class="card" style="background:#1e1b4b;color:#c7d2fe;font-size:13px">
       • เสียบสายชาร์จไว้ และเปิดหน้านี้ค้างไว้ (ปิดจอเองไม่ได้ ระบบกันจอดับให้)<br>
@@ -1001,17 +1001,17 @@ async function bgLib(){
 }
 let BG_DEVICE=null;
 /* ตัวตัดที่เลือก: คอมใช้ BiRefNet เป็นค่าเริ่มต้น, มือถือใช้ตัวมาตรฐาน */
-function cutPref(){let v='';try{v=localStorage.getItem('cutPref')||''}catch(e){}if(!v)v=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)?'std':'birefnet';return v}
+function cutPref(){let v='';try{v=localStorage.getItem('cutPref')||''}catch(e){}if(!v)v='std';return v}
 let BIREF=null,BIREF_FAIL=false;
 async function birefMask(cv){
   if(!BIREF){BIREF=(async()=>{
-    const T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+    const T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
     const id='onnx-community/BiRefNet_lite-ONNX',prog=p=>{if(p&&p.status==='progress'&&p.total)setProg(`<span class="spin"></span> กำลังโหลดตัวตัด BiRefNet ${Math.round(p.loaded/p.total*100)}%`)};
     let model=null;
     for(const o of ('gpu' in navigator?[{device:'webgpu',dtype:'fp16'},{device:'webgpu',dtype:'fp32'}]:[]).concat([{device:'wasm',dtype:'fp32'}])){
-      try{model=await T.AutoModel.fromPretrained(id,Object.assign({progress_callback:prog},o));break}catch(e){console.warn('BiRefNet',o,e)}}
+      try{model=await T.AutoModel.from_pretrained(id,Object.assign({progress_callback:prog},o));break}catch(e){console.warn('BiRefNet',o,e)}}
     if(!model)throw new Error('เครื่องนี้รัน BiRefNet ไม่ได้');
-    const proc=await T.AutoProcessor.fromPretrained(id);
+    const proc=await T.AutoProcessor.from_pretrained(id);
     return {T,model,proc};})();
     BIREF.catch(()=>{BIREF=null});}
   const {T,model,proc}=await BIREF;
