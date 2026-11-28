@@ -718,6 +718,7 @@ function renderDetail(){
       ${BOOT.whiteMode!=='OFF'?`<button class="btn sm" id="rgWhite">🔄 พื้นขาว</button>`:''}
       ${BOOT.sceneMode!=='OFF'?`<button class="btn sm" id="rgScene">🔄 จัดฉาก</button>`:''}
       <button class="btn sm" id="tgBanner">✏️ ป้ายขาย</button></div>
+    <div class="row" style="margin-top:8px"><span style="flex:0 0 auto" class="hint">รูปทรงตอนตัด:</span><select id="shapeSel"><option value="auto">อัตโนมัติ</option><option value="edge">ตามขอบสินค้า</option><option value="full">เต็มชิ้น (แผ่น กล่อง แพ็ก)</option></select></div>
     ${BOOT.sceneMode==='TEMPLATE'?`<div class="row" style="margin-top:8px"><span style="flex:0 0 auto" class="hint">ฉาก:</span><select id="sceneType">${sceneTypeList().map(n=>`<option ${n===c.scene_type?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
       ${hasSceneFiles()?'':'<div class="hint">ยังไม่มีรูปฉากในโฟลเดอร์ "ฉากพื้นหลัง" — ใช้ฉากพื้นฐานไปก่อน</div>'}`:''}
     <div id="bnBox" class="hidden">
@@ -922,6 +923,7 @@ function bindDetail(){
   $$('.prCopy').forEach(b=>b.onclick=async()=>{const t=$(`.pr[data-i="${b.dataset.i}"]`).value;
     try{await navigator.clipboard.writeText(t);toast('คัดลอกแล้ว')}catch(e){const ta=$(`.pr[data-i="${b.dataset.i}"]`);ta.select();document.execCommand('copy');toast('คัดลอกแล้ว')}});
   $$('.prSend').forEach(b=>b.onclick=()=>sendToGemini(+b.dataset.i));
+  if($('#shapeSel')){$('#shapeSel').value=shapeOf(CUR.id);$('#shapeSel').onchange=e=>{try{localStorage.setItem('shape:'+CUR.id,e.target.value)}catch(x){}toast('ตั้งแล้ว → กด 🔄 พื้นขาว เพื่อตัดใหม่',4000)}}
   if($('#aiSite'))$('#aiSite').onchange=e=>{try{localStorage.setItem('aiSite',e.target.value)}catch(x){}const n=aiSite().name;$$('.prSend,.slotPaste,.slot b,#aiSite~*,.prSend~.hint').forEach(x=>x.textContent=x.textContent.replace(/Gemini|ChatGPT/g,n));const h=$('#aiSite').closest('.card').querySelector(':scope>.hint');if(h)h.innerHTML=h.innerHTML.replace(/(ส่งไป |แอป |หน้า )(Gemini|ChatGPT)/g,'$1'+n);toast('ใช้ '+n+' ทำรูป')};
   // ช่องใส่รูปผลลัพธ์จาก Gemini: แตะเลือก / ลากวาง / Ctrl+V / ปุ่มวางจากคลิปบอร์ด
   $$('.slotIn').forEach(inp=>inp.onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)addResult(f,+inp.dataset.i)});
@@ -971,7 +973,7 @@ async function regen(kind){
       CUR=await run('regenerateImage',CUR.id,kind,idx);
       updateOrder(old,CUR['img_'+kind],kind);renderDetail();restore(keep);
     }else{
-      const cut=await getCut((CUR.photosArr||[])[idx]);
+      const cut=await getCut((CUR.photosArr||[])[idx],null,shapeOf(CUR.id));
       if(kind==='white')await saveKind('white',makeWhiteCanvas(cut));
       else{CUR.scene_type=stype;await saveKind('scene',await makeSceneCanvas(cut,stype))}
       setProg('');
@@ -1000,6 +1002,8 @@ async function bgLib(){
   return BGLIB;
 }
 let BG_DEVICE=null;
+/* รูปทรงตอนตัดพื้นหลัง ต่อสินค้า: auto / edge (ตามขอบ) / full (เต็มชิ้น: แผ่น กล่อง แพ็ก) */
+function shapeOf(id){try{return localStorage.getItem('shape:'+id)||'auto'}catch(e){return 'auto'}}
 /* ตัวตัดที่เลือก: คอมใช้ BiRefNet เป็นค่าเริ่มต้น, มือถือใช้ตัวมาตรฐาน */
 function cutPref(){let v='';try{v=localStorage.getItem('cutPref')||''}catch(e){}if(!v)v='std';return v}
 let BIREF=null,BIREF_FAIL=false;
@@ -1028,9 +1032,10 @@ async function birefMask(cv){
   for(let i=0;i<w*h;i++){let v=src[i];if(sig)v=1/(1+Math.exp(-v));const g=Math.max(0,Math.min(255,Math.round(v*255)));id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=g;id.data[i*4+3]=255}
   x.putImageData(id,0,0);return m;
 }
-async function getCut(fid,model){
+async function getCut(fid,model,shape){
+  shape=shape||'auto';
   if(!fid)throw new Error('ไม่มีรูปถ่ายจริง');
-  model=model||(cutPref()==='birefnet'&&!BIREF_FAIL?'birefnet':(BOOT.cutModel||'isnet_fp16'));const key=fid+'|'+model;
+  model=model||(cutPref()==='birefnet'&&!BIREF_FAIL?'birefnet':(BOOT.cutModel||'isnet_fp16'));const key=fid+'|'+model+'|'+shape;
   if(CUT[key])return CUT[key];
   setProg('<span class="spin"></span> กำลังเตรียมตัวตัดพื้นหลัง (ครั้งแรกโหลดประมาณ 80-115 MB ควรใช้ Wi-Fi)...');
   const removeBg=model==='birefnet'?null:await bgLib();
@@ -1043,8 +1048,8 @@ async function getCut(fid,model){
     else setProg('<span class="spin"></span> กำลังตัดพื้นหลัง...');}});
   if(model==='birefnet'){
     try{const mk=await birefMask(c0);setProg('<span class="spin"></span> กำลังเก็บขอบให้เนียน...');await new Promise(r=>setTimeout(r,0));
-      const ref=matteFull(im0,mk,Math.min(1,2000/M)),q=alphaQuality(ref),cut=trimAlpha(ref);cut.q=q;CUT[key]=cut;setProg('');return cut}
-    catch(e){console.warn(e);BIREF_FAIL=true;toast('BiRefNet ใช้ไม่ได้ในเครื่องนี้ → สลับเป็นตัวตัดมาตรฐาน',4000);return getCut(fid,BOOT.cutModel||'isnet_fp16')}
+      const ref=matteFull(im0,mk,Math.min(1,2000/M),shape),q=alphaQuality(ref),cut=trimAlpha(ref);cut.q=q;CUT[key]=cut;setProg('');return cut}
+    catch(e){console.warn(e);BIREF_FAIL=true;toast('BiRefNet ใช้ไม่ได้ในเครื่องนี้ → สลับเป็นตัวตัดมาตรฐาน',4000);return getCut(fid,BOOT.cutModel||'isnet_fp16',shape)}
   }
   let blob;
   if(BG_DEVICE===null)BG_DEVICE=('gpu' in navigator)?'gpu':'cpu';   // ใช้การ์ดจอ (WebGPU) ถ้ามี เร็วกว่า 3-10 เท่า
@@ -1053,7 +1058,7 @@ async function getCut(fid,model){
   catch(e){if(BG_DEVICE!=='gpu')throw e;BG_DEVICE='cpu';blob=await go('cpu')}
   const u=URL.createObjectURL(blob);const mk=await loadImg(u);URL.revokeObjectURL(u);
   setProg('<span class="spin"></span> กำลังเก็บขอบให้เนียน...');await new Promise(r=>setTimeout(r,0));
-  const ref=matteFull(im0,mk,Math.min(1,2000/M)),q=alphaQuality(ref),cut=trimAlpha(ref);cut.q=q;
+  const ref=matteFull(im0,mk,Math.min(1,2000/M),shape),q=alphaQuality(ref),cut=trimAlpha(ref);cut.q=q;
   CUT[key]=cut;setProg('');return cut;
 }
 /* ตรวจรูปที่ตัดอัตโนมัติ (ฟรี): สินค้าน้อย/ลบพื้นไม่ออก/มีเศษหลายชิ้น/โดนตัดขอบ */
@@ -1080,7 +1085,7 @@ async function bestCut(id,photos,log){
   if(models[1]){tries.push([photos[0],0,models[1]]);if(photos[1])tries.push([photos[1],1,models[1]])}
   let best=null;
   for(const [f,i,m] of tries.slice(0,5)){
-    let cut;try{cut=await getCut(f,m)}catch(e){log&&log(`รูปจริง ${i+1}: ตัดไม่ได้ (${errMsg(e)})`);continue}
+    let cut;try{cut=await getCut(f,m,shapeOf(id))}catch(e){log&&log(`รูปจริง ${i+1}: ตัดไม่ได้ (${errMsg(e)})`);continue}
     let ok=cut.q.pass,why=cut.q.why,white=null;
     if(ok&&BOOT.aiCheck){
       white=makeWhiteCanvas(cut);
@@ -1095,7 +1100,7 @@ async function bestCut(id,photos,log){
   best.failed=true;return best;
 }
 /* ขอบเนียนแบบใหม่: ขยายหน้ากากด้วยการเกลี่ยแบบนุ่ม + ลบเศษชิ้นเล็ก + ล้างสีพื้นหลังที่ติดขอบ (ขอบไม่เป็นขอบขาว/ขอบเทา) */
-function matteFull(im0,mk,kf){
+function matteFull(im0,mk,kf,shape){
   const W=Math.round(im0.naturalWidth*kf),H=Math.round(im0.naturalHeight*kf),N=W*H;
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
   x.imageSmoothingQuality='high';x.drawImage(mk,0,0,W,H);
@@ -1113,6 +1118,28 @@ function matteFull(im0,mk,kf){
   // ขยายพื้นที่ที่เก็บไว้ 2 ช่อง กันขอบบางๆ ของสินค้าโดนลบ
   const kp=new Uint8Array(sw*sh);for(let y=0;y<sh;y++)for(let i=0;i<sw;i++){let v=0;for(let dy=-2;dy<=2&&!v;dy++)for(let dx=-2;dx<=2;dx++){const X=i+dx,Y=y+dy;if(X<0||Y<0||X>=sw||Y>=sh)continue;const l=lab[Y*sw+X];if(l&&keep[l]){v=1;break}}kp[y*sw+i]=v}
   for(let y=0;y<H;y++){const ry=Math.min(sh-1,y*sh/H|0);for(let i=0;i<W;i++){if(!kp[ry*sw+Math.min(sw-1,i*sw/W|0)])A[y*W+i]=0}}
+  // เต็มชิ้น: สินค้าแบน/กล่อง/แพ็ก ที่ตัวตัดเก็บแค่ลวดลายเป็นหลายชิ้น → เติมเป็นรูปทรงเดียวทั้งแผ่น (เปลือกนูนรอบทุกชิ้น)
+  const kept=sizes.map((n,i)=>i&&keep[i]?n:0).sort((a,b)=>b-a);
+  const multi=kept[1]>=kept[0]*.15;
+  let holes=0;{ // รูโหว่ใหญ่ข้างในก็นับว่าตัดไม่ครบ
+    const bg=new Uint8Array(sw*sh),st=[];for(let i=0;i<sw;i++){st.push(i,(sh-1)*sw+i)}for(let y=0;y<sh;y++){st.push(y*sw,y*sw+sw-1)}
+    while(st.length){const k=st.pop();if(bg[k]||on[k])continue;bg[k]=1;const yy=k/sw|0,xx=k%sw;if(xx>0)st.push(k-1);if(xx<sw-1)st.push(k+1);if(yy>0)st.push(k-sw);if(yy<sh-1)st.push(k+sw)}
+    for(let i=0;i<sw*sh;i++)if(!on[i]&&!bg[i])holes++}
+  if(shape==='full'||(shape!=='edge'&&(multi||holes>big*.25))){
+    const pts=[];for(let y=0;y<sh;y++)for(let i=0;i<sw;i++){const l=lab[y*sw+i];if(l&&keep[l])pts.push([i+.5,y+.5])}
+    pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+    const lo=[],up=[];for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
+    for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}
+    const hull=lo.slice(0,-1).concat(up.slice(0,-1));
+    if(hull.length>=3){
+      let cx=0,cy=0;hull.forEach(p=>{cx+=p[0];cy+=p[1]});cx/=hull.length;cy/=hull.length;
+      const hc=document.createElement('canvas');hc.width=W;hc.height=H;const hx=hc.getContext('2d');
+      try{hx.filter='blur('+Math.max(1,Math.round(W/800))+'px)'}catch(e){}
+      hx.fillStyle='#fff';hx.beginPath();hull.forEach((p,j)=>{const X=(cx+(p[0]-cx)*1.03)*W/sw,Y=(cy+(p[1]-cy)*1.03)*H/sh;j?hx.lineTo(X,Y):hx.moveTo(X,Y)});hx.closePath();hx.fill();
+      const hd=hx.getImageData(0,0,W,H).data;for(let i=0;i<N;i++){const v=hd[i*4+3]/255;if(v>A[i])A[i]=v}
+      c.full=true;
+    }
+  }
   // ปรับความนุ่มขอบ: ตัดฝ้าจางๆ ออก แต่ยังเหลือขอบไล่ระดับ (ไม่หยักเป็นขั้นบันได)
   for(let i=0;i<N;i++){let t=(A[i]-.12)/(.88-.12);t=t<0?0:t>1?1:t;A[i]=t*t*(3-2*t)}
   // ล้างสีพื้นหลังที่ติดขอบ: สีขอบ = สีเฉลี่ยของเนื้อสินค้าที่อยู่ใกล้ๆ
