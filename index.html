@@ -178,6 +178,7 @@ a{color:var(--brand)}a.btn{text-decoration:none}
 <!-- ============ รายการ ============ -->
 <section class="view" id="v-list">
   <div class="card">
+    <div class="chips" id="aiPick" style="margin-bottom:8px"></div>
     <div class="chips" id="filters"></div>
     <div id="lDate" style="margin-top:8px"></div>
     <input type="text" id="q" placeholder="🔍 ค้นหา ID / ชื่อสินค้า" style="margin-top:10px">
@@ -624,6 +625,8 @@ function renderQueue(){
 
 /* =================== หน้ารายการ =================== */
 let LIST=[]; let FILTER='ทั้งหมด'; const STS=['ทั้งหมด','รอ AI','AI กำลังทำ','รอตรวจ','อนุมัติแล้ว','ส่งออกแล้ว','ผิดพลาด'];
+const AI_SITES={gemini:{name:'Gemini',url:'https://gemini.google.com/app'},chatgpt:{name:'ChatGPT',url:'https://chatgpt.com/'}};
+function aiSite(){let k='gemini';try{k=localStorage.getItem('aiSite')||'gemini'}catch(e){}if(!AI_SITES[k])k='gemini';return Object.assign({k},AI_SITES[k])}
 async function loadList(){
   if(!LIST.length)$('#list').innerHTML='<div class="card"><span class="spin"></span> กำลังโหลด...</div>';
   try{LIST=await run('listProducts')}catch(e){return toast(errMsg(e),4000)}
@@ -631,17 +634,20 @@ async function loadList(){
 }
 function renderList(){
   const c={};LIST.forEach(p=>c[p.status]=(c[p.status]||0)+1);
-  $('#filters').innerHTML=STS.map(s=>`<button class="chip ${s===FILTER?'on':''}" data-s="${s}">${s} ${s==='ทั้งหมด'?LIST.length:(c[s]||0)}</button>`).join('');
+  const cutFail=p=>/ตัดพื้นหลังไม่ผ่าน/.test(String(p.error||'')),nFail=LIST.filter(cutFail).length;
+  const A=aiSite();$('#aiPick').innerHTML='<span class="hint" style="margin:0 4px 0 0;align-self:center">🎨 ทำรูปด้วย:</span>'+Object.entries(AI_SITES).map(([k,v])=>`<button class="chip ${k===A.k?'on':''}" data-k="${k}">${k===A.k?'✅ ':''}${v.name}</button>`).join('');
+  $$('#aiPick .chip').forEach(b=>b.onclick=()=>{try{localStorage.setItem('aiSite',b.dataset.k)}catch(e){}renderList();toast('ทำรูปด้วย '+aiSite().name)});
+  $('#filters').innerHTML=STS.map(s=>`<button class="chip ${s===FILTER?'on':''}" data-s="${s}">${s} ${s==='ทั้งหมด'?LIST.length:(c[s]||0)}</button>`).join('')+(nFail?`<button class="chip ${FILTER==='CUTFAIL'?'on':''}" data-s="CUTFAIL">⚠️ ตัดพื้นไม่ผ่าน ${nFail}</button>`:'');
   $$('#filters .chip').forEach(b=>b.onclick=()=>{FILTER=b.dataset.s;renderList()});
   const q=$('#q').value.trim().toLowerCase();
   if(!DFS.l)dfInit('l',renderList);
-  const rows=LIST.filter(p=>dfOk('l',p.created)&&(FILTER==='ทั้งหมด'||p.status===FILTER)&&(!q||(p.id+' '+(p.name||'')+' '+(p.title||'')).toLowerCase().includes(q)));
+  const rows=LIST.filter(p=>dfOk('l',p.created)&&(FILTER==='ทั้งหมด'||(FILTER==='CUTFAIL'?cutFail(p):p.status===FILTER))&&(!q||(p.id+' '+(p.name||'')+' '+(p.title||'')).toLowerCase().includes(q)));
   dfInfo('l',rows.length,LIST.length);
   $('#list').innerHTML=rows.length?rows.map(p=>`<div class="pcard" data-id="${esc(p.id)}">
     <img src="${img(p.thumb,200)}" loading="lazy">
     <div class="t"><div class="n">${esc(p.title||p.name||'(ยังไม่ได้ให้ AI ทำ)')}</div>
     <div class="m">${esc(p.id)} · ${p.qty} ชิ้น${p.nVar?' · 🎨 '+p.nVar+' แบบ':''}${p.price?' · ฿'+p.price:''} · ${esc(p.staff||'')}${p.created?' · 🕒 '+esc(String(p.created).slice(8,10)+'/'+String(p.created).slice(5,7)+' '+String(p.created).slice(11,16)):''}</div>
-    <span class="badge b-${String(p.status).replace(/\s/g,'')}">${esc(p.status)}</span>
+    <span class="badge b-${String(p.status).replace(/\s/g,'')}">${esc(p.status)}</span>${cutFail(p)?' <span class="badge" style="background:#fee2e2;color:#b91c1c">⚠️ ตัดพื้นไม่ผ่าน</span>':''}
     ${p.exp.shopee?' 🟠':''}${p.exp.tiktok?' ⚫':''}${p.exp.lazada?' 🔵':''}</div></div>`).join(''):'<div class="card hint">ไม่มีรายการ</div>';
   $$('.pcard').forEach(e=>e.onclick=()=>openDetail(e.dataset.id));
   const pend=LIST.filter(p=>p.status==='รอ AI'||p.status==='ผิดพลาด').length;
@@ -854,8 +860,6 @@ document.addEventListener('paste',e=>{
   if(f){e.preventDefault();addResult(f,ACTIVE_SLOT)}
 });
 /* เว็บทำรูปที่เลือกได้ (จำไว้ในเครื่องนี้) */
-const AI_SITES={gemini:{name:'Gemini',url:'https://gemini.google.com/app'},chatgpt:{name:'ChatGPT',url:'https://chatgpt.com/'}};
-function aiSite(){let k='gemini';try{k=localStorage.getItem('aiSite')||'gemini'}catch(e){}if(!AI_SITES[k])k='gemini';return Object.assign({k},AI_SITES[k])}
 /* ส่งรูปจริง + prompt ไปเว็บทำรูป: มือถือใช้หน้าแชร์ของเครื่อง, คอมคัดลอกรูปเข้าคลิปบอร์ด */
 async function sendToGemini(i){
   const prompt=$(`.pr[data-i="${i}"]`).value;
