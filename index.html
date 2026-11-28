@@ -133,6 +133,7 @@ a{color:var(--brand)}a.btn{text-decoration:none}
 
   <div class="card">
     <div class="lbl">🎨 <span data-t="vars">ตัวเลือก สี / ลาย</span> <small data-t="varsHint">(ถ้ามีหลายแบบ ถ่ายแบบละ 1 รูป ไม่ใส่ก็ได้)</small></div>
+    <div class="row" style="margin-bottom:8px;align-items:center"><span class="hint" style="flex:0 0 auto;margin:0" data-t="varTopic">หัวข้อตัวเลือก</span><input type="text" id="varTopic" list="varTopics" placeholder="สี / ลาย / เซ็ต / ขนาด (ว่าง = ให้ AI ตั้ง)"><datalist id="varTopics"><option>สี</option><option>ลาย</option><option>เซ็ต</option><option>ขนาด</option><option>แบบ</option><option>รุ่น</option></datalist></div>
     <div id="vars"></div>
     <div class="row">
       <label class="btn sm"><input type="file" id="inVarCam" accept="image/*" capture="environment" hidden>📷 <span data-t="varShot">ถ่ายทีละแบบ</span></label>
@@ -378,8 +379,8 @@ const errMsg=e=>(e&&e.message)||String(e);
 
 /* ---------- ภาษา ไทย / พม่า ---------- */
 const T={
- th:{tips:'📸 ถ่ายให้สวย ตัดพื้นหลังได้เนียน: วางสินค้าบนพื้นเรียบสีตัดกับสินค้า (ของสีอ่อน→พื้นเข้ม) · เว้นพื้นรอบสินค้าทุกด้าน อย่าให้ชนขอบรูป · ใช้แสงจากหน้าต่าง ไม่ใช้แฟลช · อย่าใช้รูปที่เซฟจากแชต (รูปเล็ก ไม่คม)',small:'⚠️ รูปเล็กเกินไป ({w}px) {n} รูป — ตัดพื้นหลัง/ทำรูปจะไม่คม ใช้รูปต้นฉบับหรือถ่ายใหม่ด้วยปุ่ม 📷',staff:'ชื่อพนักงาน',photos:'รูปสินค้า',shoot:'ถ่ายรูป',pick:'เลือกหลายรูป',hint1:'ถ่ายได้หลายมุม (สูงสุด 8 รูป) รูปแรก = รูปหลักที่ AI ใช้แต่งรูป กด ⭐ เพื่อเปลี่ยน',qty:'จำนวน',price:'ราคาขาย (ไม่ใส่ก็ได้)',cond:'สภาพสินค้า',sku:'รหัสสินค้า / QR (ไม่ใส่ก็ได้)',scan:'สแกน',more:'น้ำหนัก / ขนาด (ไม่ใส่ก็ได้ AI จะประมาณให้)',weight:'น้ำหนัก (กรัม)',size:'ขนาด ยาว × กว้าง × สูง (ซม.)',extra:'ข้อมูลเพิ่มเติม (ไม่ใส่ก็ได้)',extraPh:'เช่น ยี่ห้อ รุ่น ขนาด ใช้งานได้ปกติ มีรอยตรงไหน ของในกล่องมีอะไรบ้าง — ยิ่งใส่ AI ยิ่งหาข้อมูลแม่น',aiNow:'ให้ AI ทำทันทีหลังบันทึก',save:'💾 บันทึก แล้วถ่ายชิ้นต่อไป',needPhoto:'ใส่รูปอย่างน้อย 1 รูป',needStaff:'ใส่ชื่อพนักงานก่อน',saved:'บันทึกแล้ว',uploading:'กำลังอัปโหลด',failed:'อัปโหลดไม่สำเร็จ',retry:'ลองใหม่',max8:'ใส่ได้สูงสุด 8 รูป',qrFail:'อ่าน QR ไม่ได้ ลองถ่ายใหม่ให้ชัดขึ้น',nav_cap:'ถ่ายรูป',nav_list:'รายการ',nav_exp:'ส่งออก',nav_post:'โพสต์',lang:'🇲🇲 မြန်မာ',camSave:'บันทึก+ชิ้นต่อไป',camDone:'ยืนยันรูป',camHint:'กดปุ่มส้มถ่ายรัวได้เลย • แตะรูปเล็กเพื่อลบ',camNo:'เปิดกล้องในแอปไม่ได้ ใช้กล้องปกติแทน',bulk:'ลงหลายรายการ: 1 รูป = 1 สินค้า',bulkQ:'เพิ่มเข้าคิว {n} สินค้า (สภาพ: {c})',mMulti:'📷 หลายรูป/ชิ้น',mSingle:'⚡ 1 รูป = 1 ชิ้น',singleSaved:'บันทึกแล้ว ถ่ายชิ้นต่อไปได้เลย',orig:'แหล่งสินค้า',vars:'ตัวเลือก สี / ลาย',varsHint:'(ถ้ามีหลายแบบ ถ่ายแบบละ 1 รูป ไม่ใส่ก็ได้)',varShot:'ถ่ายทีละแบบ',varPick:'เลือกหลายแบบ',varName:'ชื่อแบบ (เว้นว่าง = AI ตั้งให้)',varTotal:'{n} แบบ · รวม {q} ชิ้น'},
- my:{tips:'📸 ပစ္စည်းနှင့် အရောင်ကွဲသော ညီညာသည့် ကြမ်းပြင်ပေါ်တင်ပါ · ပစ္စည်းပတ်လည် နေရာလွတ်ချန်ပါ · ပြတင်းပေါက်အလင်းသုံးပါ ဖလက်ရှ်မသုံးပါနှင့် · chat မှ သိမ်းထားသော ဓာတ်ပုံ မသုံးပါနှင့်',small:'⚠️ ဓာတ်ပုံ အရမ်းသေးနေသည် ({w}px) {n} ပုံ — မူရင်းဓာတ်ပုံ သုံးပါ သို့မဟုတ် 📷 ဖြင့် ပြန်ရိုက်ပါ',staff:'ဝန်ထမ်းအမည်',photos:'ပစ္စည်းဓာတ်ပုံ',shoot:'ဓာတ်ပုံရိုက်ရန်',pick:'ဓာတ်ပုံများ ရွေးရန်',hint1:'ထောင့်စုံမှ ရိုက်ပါ (အများဆုံး ၈ ပုံ)။ ပထမပုံ = ပင်မပုံ။ ⭐ နှိပ်၍ ပြောင်းနိုင်သည်',qty:'အရေအတွက်',price:'ရောင်းဈေး (မထည့်လည်းရ)',cond:'ပစ္စည်းအခြေအနေ',sku:'ပစ္စည်းကုဒ် / QR (မထည့်လည်းရ)',scan:'စကန်',more:'အလေးချိန် / အရွယ်အစား (မထည့်လည်းရ)',weight:'အလေးချိန် (ဂရမ်)',size:'အရွယ်အစား အလျား × အနံ × အမြင့် (စင်တီမီတာ)',extra:'အချက်အလက် ထပ်ဆောင်း (မထည့်လည်းရ)',extraPh:'ဥပမာ - တံဆိပ်၊ မော်ဒယ်၊ အရွယ်အစား၊ ကောင်းကောင်းအလုပ်လုပ်သည်၊ အစင်းရာ ရှိသည့်နေရာ',aiNow:'သိမ်းပြီးတာနဲ့ AI ကို ချက်ချင်း လုပ်ခိုင်းမည်',save:'💾 သိမ်းပြီး နောက်တစ်ခု ရိုက်ရန်',needPhoto:'ဓာတ်ပုံ အနည်းဆုံး ၁ ပုံ ထည့်ပါ',needStaff:'ဝန်ထမ်းအမည် အရင်ထည့်ပါ',saved:'သိမ်းပြီးပါပြီ',uploading:'တင်နေသည်',failed:'တင်မရပါ',retry:'ပြန်ကြိုးစားရန်',max8:'အများဆုံး ၈ ပုံသာ ထည့်နိုင်သည်',qrFail:'QR ဖတ်မရပါ။ ပြန်ရိုက်ပါ',nav_cap:'ဓာတ်ပုံ',nav_list:'စာရင်း',nav_exp:'ထုတ်ယူ',nav_post:'ပို့စ်',lang:'🇹🇭 ไทย',camSave:'သိမ်း+နောက်တစ်ခု',camDone:'ဓာတ်ပုံ အတည်ပြု',camHint:'လိမ္မော်ခလုတ်ကို ဆက်တိုက်နှိပ်ပါ • ပုံငယ်ကိုနှိပ်၍ ဖျက်ပါ',camNo:'ကင်မရာ မဖွင့်နိုင်ပါ',bulk:'ပစ္စည်းအများ: ၁ ပုံ = ၁ ခု',bulkQ:'ပစ္စည်း {n} ခု တန်းစီထားသည်',mMulti:'📷 ပုံများ/ခု',mSingle:'⚡ ၁ ပုံ = ၁ ခု',singleSaved:'သိမ်းပြီး၊ နောက်တစ်ခု ရိုက်ပါ',orig:'ပစ္စည်းရင်းမြစ်',vars:'အရောင် / ပုံစံ ရွေးချယ်မှု',varsHint:'(ပုံစံတစ်ခုလျှင် ၁ ပုံ၊ မထည့်လည်းရ)',varShot:'တစ်ခုချင်း ရိုက်ရန်',varPick:'ပုံများ ရွေးရန်',varName:'အမည် (ဗလာ = AI ပေးမည်)',varTotal:'{n} မျိုး · စုစုပေါင်း {q} ခု'}
+ th:{varTopic:'หัวข้อตัวเลือก',tips:'📸 ถ่ายให้สวย ตัดพื้นหลังได้เนียน: วางสินค้าบนพื้นเรียบสีตัดกับสินค้า (ของสีอ่อน→พื้นเข้ม) · เว้นพื้นรอบสินค้าทุกด้าน อย่าให้ชนขอบรูป · ใช้แสงจากหน้าต่าง ไม่ใช้แฟลช · อย่าใช้รูปที่เซฟจากแชต (รูปเล็ก ไม่คม)',small:'⚠️ รูปเล็กเกินไป ({w}px) {n} รูป — ตัดพื้นหลัง/ทำรูปจะไม่คม ใช้รูปต้นฉบับหรือถ่ายใหม่ด้วยปุ่ม 📷',staff:'ชื่อพนักงาน',photos:'รูปสินค้า',shoot:'ถ่ายรูป',pick:'เลือกหลายรูป',hint1:'ถ่ายได้หลายมุม (สูงสุด 8 รูป) รูปแรก = รูปหลักที่ AI ใช้แต่งรูป กด ⭐ เพื่อเปลี่ยน',qty:'จำนวน',price:'ราคาขาย (ไม่ใส่ก็ได้)',cond:'สภาพสินค้า',sku:'รหัสสินค้า / QR (ไม่ใส่ก็ได้)',scan:'สแกน',more:'น้ำหนัก / ขนาด (ไม่ใส่ก็ได้ AI จะประมาณให้)',weight:'น้ำหนัก (กรัม)',size:'ขนาด ยาว × กว้าง × สูง (ซม.)',extra:'ข้อมูลเพิ่มเติม (ไม่ใส่ก็ได้)',extraPh:'เช่น ยี่ห้อ รุ่น ขนาด ใช้งานได้ปกติ มีรอยตรงไหน ของในกล่องมีอะไรบ้าง — ยิ่งใส่ AI ยิ่งหาข้อมูลแม่น',aiNow:'ให้ AI ทำทันทีหลังบันทึก',save:'💾 บันทึก แล้วถ่ายชิ้นต่อไป',needPhoto:'ใส่รูปอย่างน้อย 1 รูป',needStaff:'ใส่ชื่อพนักงานก่อน',saved:'บันทึกแล้ว',uploading:'กำลังอัปโหลด',failed:'อัปโหลดไม่สำเร็จ',retry:'ลองใหม่',max8:'ใส่ได้สูงสุด 8 รูป',qrFail:'อ่าน QR ไม่ได้ ลองถ่ายใหม่ให้ชัดขึ้น',nav_cap:'ถ่ายรูป',nav_list:'รายการ',nav_exp:'ส่งออก',nav_post:'โพสต์',lang:'🇲🇲 မြန်မာ',camSave:'บันทึก+ชิ้นต่อไป',camDone:'ยืนยันรูป',camHint:'กดปุ่มส้มถ่ายรัวได้เลย • แตะรูปเล็กเพื่อลบ',camNo:'เปิดกล้องในแอปไม่ได้ ใช้กล้องปกติแทน',bulk:'ลงหลายรายการ: 1 รูป = 1 สินค้า',bulkQ:'เพิ่มเข้าคิว {n} สินค้า (สภาพ: {c})',mMulti:'📷 หลายรูป/ชิ้น',mSingle:'⚡ 1 รูป = 1 ชิ้น',singleSaved:'บันทึกแล้ว ถ่ายชิ้นต่อไปได้เลย',orig:'แหล่งสินค้า',vars:'ตัวเลือก สี / ลาย / เซ็ต',varsHint:'(ถ้ามีหลายแบบ ถ่ายแบบละ 1 รูป ไม่ใส่ก็ได้)',varShot:'ถ่ายทีละแบบ',varPick:'เลือกหลายแบบ',varName:'ชื่อแบบ (เว้นว่าง = AI ตั้งให้)',varTotal:'{n} แบบ · รวม {q} ชิ้น'},
+ my:{varTopic:'ရွေးချယ်မှု ခေါင်းစဉ်',tips:'📸 ပစ္စည်းနှင့် အရောင်ကွဲသော ညီညာသည့် ကြမ်းပြင်ပေါ်တင်ပါ · ပစ္စည်းပတ်လည် နေရာလွတ်ချန်ပါ · ပြတင်းပေါက်အလင်းသုံးပါ ဖလက်ရှ်မသုံးပါနှင့် · chat မှ သိမ်းထားသော ဓာတ်ပုံ မသုံးပါနှင့်',small:'⚠️ ဓာတ်ပုံ အရမ်းသေးနေသည် ({w}px) {n} ပုံ — မူရင်းဓာတ်ပုံ သုံးပါ သို့မဟုတ် 📷 ဖြင့် ပြန်ရိုက်ပါ',staff:'ဝန်ထမ်းအမည်',photos:'ပစ္စည်းဓာတ်ပုံ',shoot:'ဓာတ်ပုံရိုက်ရန်',pick:'ဓာတ်ပုံများ ရွေးရန်',hint1:'ထောင့်စုံမှ ရိုက်ပါ (အများဆုံး ၈ ပုံ)။ ပထမပုံ = ပင်မပုံ။ ⭐ နှိပ်၍ ပြောင်းနိုင်သည်',qty:'အရေအတွက်',price:'ရောင်းဈေး (မထည့်လည်းရ)',cond:'ပစ္စည်းအခြေအနေ',sku:'ပစ္စည်းကုဒ် / QR (မထည့်လည်းရ)',scan:'စကန်',more:'အလေးချိန် / အရွယ်အစား (မထည့်လည်းရ)',weight:'အလေးချိန် (ဂရမ်)',size:'အရွယ်အစား အလျား × အနံ × အမြင့် (စင်တီမီတာ)',extra:'အချက်အလက် ထပ်ဆောင်း (မထည့်လည်းရ)',extraPh:'ဥပမာ - တံဆိပ်၊ မော်ဒယ်၊ အရွယ်အစား၊ ကောင်းကောင်းအလုပ်လုပ်သည်၊ အစင်းရာ ရှိသည့်နေရာ',aiNow:'သိမ်းပြီးတာနဲ့ AI ကို ချက်ချင်း လုပ်ခိုင်းမည်',save:'💾 သိမ်းပြီး နောက်တစ်ခု ရိုက်ရန်',needPhoto:'ဓာတ်ပုံ အနည်းဆုံး ၁ ပုံ ထည့်ပါ',needStaff:'ဝန်ထမ်းအမည် အရင်ထည့်ပါ',saved:'သိမ်းပြီးပါပြီ',uploading:'တင်နေသည်',failed:'တင်မရပါ',retry:'ပြန်ကြိုးစားရန်',max8:'အများဆုံး ၈ ပုံသာ ထည့်နိုင်သည်',qrFail:'QR ဖတ်မရပါ။ ပြန်ရိုက်ပါ',nav_cap:'ဓာတ်ပုံ',nav_list:'စာရင်း',nav_exp:'ထုတ်ယူ',nav_post:'ပို့စ်',lang:'🇹🇭 ไทย',camSave:'သိမ်း+နောက်တစ်ခု',camDone:'ဓာတ်ပုံ အတည်ပြု',camHint:'လိမ္မော်ခလုတ်ကို ဆက်တိုက်နှိပ်ပါ • ပုံငယ်ကိုနှိပ်၍ ဖျက်ပါ',camNo:'ကင်မရာ မဖွင့်နိုင်ပါ',bulk:'ပစ္စည်းအများ: ၁ ပုံ = ၁ ခု',bulkQ:'ပစ္စည်း {n} ခု တန်းစီထားသည်',mMulti:'📷 ပုံများ/ခု',mSingle:'⚡ ၁ ပုံ = ၁ ခု',singleSaved:'သိမ်းပြီး၊ နောက်တစ်ခု ရိုက်ပါ',orig:'ပစ္စည်းရင်းမြစ်',vars:'အရောင် / ပုံစံ ရွေးချယ်မှု',varsHint:'(ပုံစံတစ်ခုလျှင် ၁ ပုံ၊ မထည့်လည်းရ)',varShot:'တစ်ခုချင်း ရိုက်ရန်',varPick:'ပုံများ ရွေးရန်',varName:'အမည် (ဗလာ = AI ပေးမည်)',varTotal:'{n} မျိုး · စုစုပေါင်း {q} ခု'}
 };
 const CONDS=[{v:'มือ 1 (ใหม่)',my:'ပစ္စည်းအသစ်'},{v:'มือ 2 สภาพดีมาก',my:'တစ်ပတ်ရစ် - အလွန်ကောင်း'},{v:'มือ 2 สภาพดี',my:'တစ်ပတ်ရစ် - ကောင်း'},{v:'มือ 2 มีตำหนิ',my:'တစ်ပတ်ရစ် - အပြစ်အနာအဆာရှိ'}];
 const ORIGS=[{v:'JP',th:'🇯🇵 ญี่ปุ่นมือสอง',my:'🇯🇵 ဂျပန် တစ်ပတ်ရစ်'},{v:'TH',th:'🇹🇭 ของไทย',my:'🇹🇭 ထိုင်း'},{v:'CN',th:'🇨🇳 ของจีน',my:'🇨🇳 တရုတ်'},{v:'OTHER',th:'🌏 อื่นๆ/คละ',my:'🌏 အခြား'}];
@@ -585,13 +586,15 @@ function renderVars(){
   $('#vars').innerHTML=VARS.map((v,i)=>`<div class="row" style="margin-bottom:8px;align-items:center">
     <img src="${v.photo}" style="flex:0 0 56px;width:56px;height:56px;object-fit:cover;border-radius:10px">
     <input type="text" class="vN" data-i="${i}" value="${esc(v.name)}" placeholder="${t('varName')}" style="flex:3">
-    <input type="number" class="vQ" data-i="${i}" value="${v.qty}" min="1" inputmode="numeric" style="flex:0 0 64px;text-align:center">
+    <input type="number" class="vQ" data-i="${i}" value="${v.qty}" min="1" inputmode="numeric" style="flex:0 0 56px;text-align:center" title="จำนวน">
+    <input type="number" class="vP" data-i="${i}" value="${esc(v.price||'')}" inputmode="numeric" placeholder="฿" style="flex:0 0 72px" title="ราคาแบบนี้ (ว่าง = ราคาเดียวกัน)">
     <button class="btn sm vX" data-i="${i}" style="flex:0 0 40px">✕</button></div>`).join('')+(VARS.length?`<div class="hint">${t('varTotal').replace('{n}',VARS.length).replace('{q}',VARS.reduce((a,v)=>a+(+v.qty||0),0))}</div>`:'');
   $$('#vars .vN').forEach(e=>e.oninput=()=>VARS[+e.dataset.i].name=e.value);
   $$('#vars .vQ').forEach(e=>e.oninput=()=>{VARS[+e.dataset.i].qty=Math.max(1,+e.value||1);const h=$('#vars .hint');if(h)h.textContent=t('varTotal').replace('{n}',VARS.length).replace('{q}',VARS.reduce((a,v)=>a+(+v.qty||0),0))});
+  $$('#vars .vP').forEach(e=>e.oninput=()=>VARS[+e.dataset.i].price=e.value.trim());
   $$('#vars .vX').forEach(b=>b.onclick=()=>{VARS.splice(+b.dataset.i,1);renderVars()});
 }
-async function addVarFiles(fs){for(const f of fs){if(VARS.length>=30)break;try{VARS.push({photo:await resize(f,1400,.85),name:'',qty:1})}catch(e){}}renderVars()}
+async function addVarFiles(fs){for(const f of fs){if(VARS.length>=30)break;try{VARS.push({photo:await resize(f,1400,.85),name:'',qty:1,price:''})}catch(e){}}renderVars()}
 $('#inVarCam').onchange=e=>{addVarFiles([...e.target.files]);e.target.value=''};
 $('#inVarLib').onchange=e=>{addVarFiles([...e.target.files]);e.target.value=''};
 $('#btnSave').onclick=()=>{
@@ -600,8 +603,8 @@ $('#btnSave').onclick=()=>{
   ls('staff',staff);
   QUEUE.push({photos:PH.slice(),qty:+$('#qty').value||1,price:$('#price').value.trim(),condition:COND,sku:$('#sku').value.trim(),
     weight:$('#weight').value.trim(),size:sizeStr(),extra:$('#extra').value.trim(),staff,aiNow:$('#aiNow').checked,tries:0,
-    variants:VARS.map(v=>({photo:v.photo,name:v.name.trim(),qty:+v.qty||1})),lot_origin:ORIG});
-  PH=[];VARS=[];renderVars();renderThumbs();['#price','#sku','#weight','#sL','#sW','#sH','#extra'].forEach(s=>$(s).value='');$('#qty').value=1;
+    variants:VARS.map(v=>({photo:v.photo,name:v.name.trim(),qty:+v.qty||1,price:String(v.price||'').trim()})),variation_name:VARS.length?$('#varTopic').value.trim():'',lot_origin:ORIG});
+  PH=[];VARS=[];renderVars();renderThumbs();$('#varTopic').value='';['#price','#sku','#weight','#sL','#sW','#sH','#extra'].forEach(s=>$(s).value='');$('#qty').value=1;
   window.scrollTo(0,0);renderQueue();pump();
 };
 function baseJob(){return{qty:1,price:'',condition:COND,lot_origin:ORIG,sku:'',weight:'',size:'',extra:'',staff:$('#staff').value.trim(),aiNow:$('#aiNow').checked,tries:0}}
@@ -682,10 +685,19 @@ function renderSelBar(){
     <button class="btn sm primary" id="sQueue" ${n?'':'disabled'}>🤖 เข้าคิวแก้รูป</button>
     <button class="btn sm" id="sUnq" ${n?'':'disabled'}>เอาออกจากคิว</button>
     <button class="btn sm ok" id="sSend" ${n?'':'disabled'}>📤 ส่งไป ${aiSite().name} ทีละชิ้น</button>
+    <button class="btn sm" id="sMerge" ${n>1?'':'disabled'} style="background:#ede9fe;color:#5b21b6">🔗 รวมเป็นรายการเดียว (หลายตัวเลือก)</button>
     <button class="btn sm" id="sDel" ${n?'':'disabled'} style="background:#fee2e2;color:#b91c1c">🗑 ลบที่เลือก</button>
     <button class="btn sm ok" id="sAllScene" ${n?'':'disabled'}>🗂 ส่งรวม: ทำฉากพื้นหลัง</button>
     <button class="btn sm ok" id="sAll1" ${n?'':'disabled'}>🗂 ส่งรวม: พื้นขาว</button>`;
   $('#sAll').onclick=()=>{vis.forEach(id=>SEL.add(id));renderList()};
+  $('#sMerge').onclick=async()=>{const ids=[...SEL];if(ids.length<2)return;
+    const nm=id=>{const p=LIST.find(x=>x.id===id);return p?String(p.name||p.id).slice(0,40):id};
+    const topic=prompt(`รวม ${ids.length} รายการ เป็นสินค้าเดียวที่มีให้เลือก ${ids.length} แบบ\nรายการหลัก (ใช้ชื่อ/รูปปก): ${ids[0]} ${nm(ids[0])}\n\nหัวข้อตัวเลือก เช่น เซ็ต / สี / ลาย / ขนาด (เว้นว่าง = ให้ AI ตั้ง):`,'');
+    if(topic===null)return;
+    const rewrite=confirm('ให้ AI ตั้งชื่อแต่ละแบบจากรูป + เขียนชื่อ/รายละเอียดใหม่ให้ครอบคลุมทุกแบบไหม?\n(ตกลง = ให้ AI เขียนใหม่ · ยกเลิก = รวมอย่างเดียว ตั้งชื่อแบบเอง)');
+    const btn=$('#sMerge');btn.disabled=true;btn.innerHTML='<span class="spin"></span> กำลังรวม...';
+    try{const p=await run('mergeVariants',ids,topic.trim(),rewrite);toast('✅ รวมแล้ว → '+p.id+' มี '+((p.variantsArr||[]).length)+' ตัวเลือก ตรวจชื่อ/ราคาแต่ละแบบได้เลย',6000);SEL=null;$('#btnSel').textContent='☑️ เลือก';await loadList();openDetail(p.id)}
+    catch(e){toast(errMsg(e),6000);btn.disabled=false;btn.textContent='🔗 รวมเป็นรายการเดียว (หลายตัวเลือก)'}};
   $('#sDel').onclick=async()=>{const ids=[...SEL];if(!ids.length||!confirm(`ลบสินค้า ${ids.length} รายการ และรูปทั้งหมด?\n(${ids.slice(0,8).join(', ')}${ids.length>8?' …':''})\nโฟลเดอร์รูปจะไปอยู่ในถังขยะ Google Drive กู้คืนได้ภายใน 30 วัน`))return;
     const btn=$('#sDel');btn.disabled=true;let ok=0;
     for(const id of ids){btn.innerHTML=`<span class="spin"></span> ${ok+1}/${ids.length}`;try{await run('deleteProduct',id);ok++}catch(e){toast(id+': '+errMsg(e),4000)}}
@@ -805,8 +817,8 @@ $('#btnRunAll').onclick=async()=>{
 };
 // เช็กสถานะทุก 8 วิ ระหว่างที่มีสินค้ากำลังทำ (เดิม 30 วิ) — เห็นผลเร็วขึ้น
 setInterval(()=>{if($('#v-list').classList.contains('on')&&$('#detail').classList.contains('hidden')&&LIST.some(p=>p.status==='AI กำลังทำ'||p.status==='รอ AI'))loadList()},8000);
-setInterval(async()=>{if(!CUR||$('#detail').classList.contains('hidden')||CUR.status!=='AI กำลังทำ'||MAKING)return;
-  try{const p=await run('getProduct',CUR.id);if(p.status!==CUR.status){CUR=p;initOrder();renderDetail();ensureImages()}}catch(e){}},8000);
+setInterval(async()=>{if(!CUR||$('#detail').classList.contains('hidden')||!(CUR.status==='AI กำลังทำ'||(CUR.priceRef&&CUR.priceRef.mode==='pending'))||MAKING)return;
+  try{const p=await run('getProduct',CUR.id);if(p.status!==CUR.status||JSON.stringify(p.priceRef)!==JSON.stringify(CUR.priceRef)){CUR=p;initOrder();renderDetail();ensureImages()}}catch(e){}},8000);
 
 /* =================== หน้าตรวจ/แก้ =================== */
 let CUR=null, ORDER=[], PTAB='shopee'; const IMGCACHE={};
@@ -952,12 +964,14 @@ function priceRefHtml(r,c){
     <a class="btn sm" target="_blank" href="https://jp.mercari.com/search?keyword=${enc(name)}">🇯🇵 Mercari</a></div>`;
   const refresh=`<button class="btn sm primary" id="refPrice" style="margin-top:8px">🔄 ค้นราคาใหม่ (ประกาศขายตอนนี้)</button>`;
   if(!r)return `<div class="note">💰 ยังไม่มีราคาอ้างอิง ${refresh}${links}</div>`;
+  if(r.mode==='pending')return `<div class="note">💰 <span class="spin"></span> กำลังค้นราคาตลาดจาก Shopee / Lazada / TikTok / มือสอง… (ตรวจข้อมูลอื่นไปก่อนได้ ราคาจะขึ้นเอง)${links}</div>`;
+  const why=r.debug&&!(r.n>0)?(r.debug.finish==='MAX_TOKENS'?'AI ตอบไม่จบ':!r.debug.web?'AI ไม่ได้ค้น Google รอบนี้':'ค้นเจอเว็บ '+r.debug.web+' แห่ง แต่ไม่มีราคาชัดเจน'):'';
   const L=(r.listings||[]).slice().sort((a,b)=>a.price_thb-b.price_thb);
   const top=`${has('new_thb')?`มือหนึ่ง ~${baht(r.new_thb)}`:''}${has('new_thb')&&has('used_low_thb')?' · ':''}${has('used_low_thb')?`มือสอง ${baht(r.used_low_thb)}–${baht(r.used_high_thb||r.used_low_thb)}`:''}${has('jp_thb')?` · ญี่ปุ่น ~${baht(r.jp_thb)}`:''}`;
   return `<div class="note" style="background:#ecfdf5">💰 <b>ราคาอ้างอิงตลาด</b> <span class="hint">${r.mode==='deep'?'จากประกาศจริง '+(r.n||0)+' รายการ':'ประมาณการ (ยังไม่ได้ค้นละเอียด)'} · ${esc(r.checked_at||'')}</span><br>
     ${top||'ยังไม่เจอราคาชัดเจน'}
     ${has('suggested_thb')?`<br>แนะนำตั้ง <b>${baht(r.suggested_thb)}</b> <button class="btn sm" id="usePrice" data-v="${Math.round(r.suggested_thb)}" style="margin-left:6px">ใช้ราคานี้</button>`:''}
-    ${r.basis?`<div class="hint">${esc(r.basis)}</div>`:''}
+    ${r.basis?`<div class="hint">${esc(r.basis)}</div>`:''}${why?`<div class="hint">(${esc(why)} — กด 🔄 ลองใหม่ หรือกดปุ่มค้นเองด้านล่าง)</div>`:''}
     ${L.length?`<details style="margin-top:6px"><summary>ดูประกาศที่เจอ ${L.length} รายการ</summary>${L.map(x=>`<div class="hint" style="margin:4px 0">${x.url?`<a href="${esc(x.url)}" target="_blank">`:''}<b>${baht(x.price_thb)}</b> · ${esc(x.source)}${x.used?' · มือสอง':''}${x.market==='JP'?' · 🇯🇵':''}${/ใกล้เคียง/.test(x.match||'')?' · รุ่นใกล้เคียง':''}<br>${esc(String(x.title||'').slice(0,80))}${x.url?'</a>':''}</div>`).join('')}
       ${(r.sources||[]).length?`<div class="hint">แหล่งที่ค้น: ${r.sources.map(x=>`<a href="${esc(x.url)}" target="_blank">${esc(x.title||'ลิงก์')}</a>`).join(' · ')}</div>`:''}</details>`:''}
     ${refresh}${links}</div>`;
