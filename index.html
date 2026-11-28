@@ -865,31 +865,33 @@ async function sendToGemini(i){
   const prompt=$(`.pr[data-i="${i}"]`).value;
   const fid=(CUR.photosArr||[])[+(($('#srcIdx')||{}).value||0)]||(CUR.photosArr||[])[0];
   const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  const A=aiSite(),openUrl=A.k==='chatgpt'?A.url+'?q='+encodeURIComponent(prompt):A.url,win=mobile?null:window.open(openUrl,'_blank');   // ChatGPT: ใส่ prompt ให้ในช่องพิมพ์เลย   // เปิดก่อน กันโดนบล็อกป๊อปอัป
+  const A=aiSite(),openUrl=A.k==='chatgpt'?A.url+'?q='+encodeURIComponent(prompt):A.url;   // ChatGPT: ใส่ prompt ในช่องพิมพ์ให้เลย
+  if(!mobile){
+    // คัดลอกรูปเข้าคลิปบอร์ด "ก่อน" เปิดแท็บใหม่ (ถ้าเปิดแท็บก่อน หน้านี้จะเสียโฟกัสแล้วคัดลอกรูปไม่ได้)
+    const pngP=(async()=>{const du=await dataUrl(fid),im=await loadImg(du),cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.getContext('2d').drawImage(im,0,0);return await new Promise(r=>cv.toBlob(r,'image/png'))})();
+    let ok=false;
+    try{await navigator.clipboard.write([new ClipboardItem({'image/png':pngP})]);ok=true}catch(e){console.warn('clipboard',e)}
+    const win=window.open(openUrl,'_blank');
+    if(!ok){const a=document.createElement('a');a.href=await dataUrl(fid);a.download=CUR.id+'.jpg';a.click();
+      if(A.k!=='chatgpt')try{await navigator.clipboard.writeText(prompt)}catch(e){}
+      toast('คัดลอกรูปไม่ได้ → ดาวน์โหลดรูปให้แล้ว ลากรูปใส่ '+A.name+(A.k==='chatgpt'?' แล้วกด Enter':' แล้ววาง prompt'),8000)}
+    else if(A.k==='chatgpt')toast('✅ ใส่ prompt ให้แล้ว + รูปอยู่ในคลิปบอร์ด → ที่หน้า ChatGPT คลิกช่องพิมพ์ กด Ctrl+V แล้วกด Enter',9000);
+    else toast('✅ คัดลอกรูปแล้ว → ที่หน้า '+A.name+' กด Ctrl+V วางรูป แล้วกลับมากด 📋 คัดลอก prompt ไปวางต่อ',8000);
+    if(!win)toast('เบราว์เซอร์บล็อกการเปิดแท็บ — กดปุ่มอีกครั้ง หรืออนุญาตป๊อปอัปให้เว็บนี้',6000);
+    return;
+  }
   try{await navigator.clipboard.writeText(prompt)}catch(e){}
   try{
     toast('กำลังเตรียมรูป...');
     const du=await dataUrl(fid),blob=await (await fetch(du)).blob();
-    if(mobile){
-      const file=new File([blob],CUR.id+'.jpg',{type:blob.type||'image/jpeg'});
-      if(navigator.canShare&&navigator.canShare({files:[file]})){
-        try{await navigator.share({files:[file],text:prompt});return}catch(e){if(e.name==='AbortError')return}
-      }
-      const a=document.createElement('a');a.href=du;a.download=CUR.id+'.jpg';a.click();
-      toast('บันทึกรูปแล้ว + คัดลอก prompt แล้ว → เปิดแอป '+A.name+' แนบรูป แล้ววาง prompt',6000);
-      window.open(A.url,'_blank');return;
+    const file=new File([blob],CUR.id+'.jpg',{type:blob.type||'image/jpeg'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],text:prompt});return}catch(e){if(e.name==='AbortError')return}
     }
-    const im=await loadImg(du),cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.getContext('2d').drawImage(im,0,0);
-    const png=await new Promise(r=>cv.toBlob(r,'image/png'));
-    await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
-    if(A.k==='chatgpt'){toast('✅ ใส่ prompt ให้แล้ว + รูปอยู่ในคลิปบอร์ด → ที่หน้า ChatGPT คลิกช่องพิมพ์ กด Ctrl+V แล้วกด Enter ได้เลย',9000)}else
-    toast('✅ คัดลอกรูปแล้ว → ที่หน้า '+A.name+' กด Ctrl+V วางรูป แล้วกลับมากด 📋 คัดลอก prompt ไปวางต่อ',8000);
-  }catch(e){
-    if(!mobile){const a=document.createElement('a');a.href=await dataUrl(fid);a.download=CUR.id+'.jpg';a.click();
-      toast('ดาวน์โหลดรูปแล้ว (prompt คัดลอกไว้แล้ว) → ลากรูปใส่ '+A.name+' แล้ววาง prompt',8000)}
-    else toast(errMsg(e),4000);
-  }
-  if(win)try{win.focus()}catch(e){}
+    const a=document.createElement('a');a.href=du;a.download=CUR.id+'.jpg';a.click();
+    toast('บันทึกรูปแล้ว + คัดลอก prompt แล้ว → เปิดแอป '+A.name+' แนบรูป แล้ววาง prompt',6000);
+    window.open(openUrl,'_blank');
+  }catch(e){toast(errMsg(e),4000)}
 }
 function bannerForm(b){
   const p=b.points||[];
@@ -928,6 +930,7 @@ function bindDetail(){
   $$('.prCopy').forEach(b=>b.onclick=async()=>{const t=$(`.pr[data-i="${b.dataset.i}"]`).value;
     try{await navigator.clipboard.writeText(t);toast('คัดลอกแล้ว')}catch(e){const ta=$(`.pr[data-i="${b.dataset.i}"]`);ta.select();document.execCommand('copy');toast('คัดลอกแล้ว')}});
   $$('.prSend').forEach(b=>b.onclick=()=>sendToGemini(+b.dataset.i));
+  if($$('.prSend').length&&(CUR.photosArr||[])[0])dataUrl(CUR.photosArr[0]).catch(()=>{});   // โหลดรูปรอไว้ กดส่งแล้วคัดลอกได้ทันที
   if($('#shapeSel')){$('#shapeSel').value=shapeOf(CUR.id);$('#shapeSel').onchange=e=>{try{localStorage.setItem('shape:'+CUR.id,e.target.value)}catch(x){}toast('ตั้งแล้ว → กด 🔄 พื้นขาว เพื่อตัดใหม่',4000)}}
   if($('#aiSite'))$('#aiSite').onchange=e=>{try{localStorage.setItem('aiSite',e.target.value)}catch(x){}const n=aiSite().name;$$('.prSend,.slotPaste,.slot b,#aiSite~*,.prSend~.hint').forEach(x=>x.textContent=x.textContent.replace(/Gemini|ChatGPT/g,n));const h=$('#aiSite').closest('.card').querySelector(':scope>.hint');if(h)h.innerHTML=h.innerHTML.replace(/(ส่งไป |แอป |หน้า )(Gemini|ChatGPT)/g,'$1'+n);toast('ใช้ '+n+' ทำรูป')};
   // ช่องใส่รูปผลลัพธ์จาก Gemini: แตะเลือก / ลากวาง / Ctrl+V / ปุ่มวางจากคลิปบอร์ด
