@@ -61,6 +61,11 @@ nav button{flex:1;border:0;background:none;font:inherit;padding:10px 0 12px;colo
 nav button b{display:block;font-size:22px}
 nav button.on{color:var(--brand);font-weight:700}
 .view{display:none}.view.on{display:block}
+.selbar{position:fixed;left:0;right:0;bottom:64px;z-index:7;background:#1f2937;color:#fff;padding:10px 12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;box-shadow:0 -4px 16px #0003}
+.selbar .btn{flex:1 1 auto;min-width:0}
+#list{padding-bottom:130px}
+.pcard .ck{flex:0 0 26px;height:26px;border-radius:8px;border:2px solid #c2410c;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}
+.pcard.sel{outline:3px solid #c2410c}.pcard.sel .ck{background:#c2410c}
 .pcard{display:flex;gap:10px;background:#fff;border-radius:14px;padding:10px;margin-bottom:8px;align-items:center;cursor:pointer}
 .pcard img{width:70px;height:70px;border-radius:10px;object-fit:cover;background:#eee;flex:none}
 .pcard .t{flex:1;min-width:0}
@@ -184,6 +189,7 @@ a{color:var(--brand)}a.btn{text-decoration:none}
     <input type="text" id="q" placeholder="🔍 ค้นหา ID / ชื่อสินค้า" style="margin-top:10px">
     <div class="row" style="margin-top:10px">
       <button class="btn primary" id="btnRunAll">🤖 ให้ AI ทำที่ค้าง</button>
+      <button class="btn" id="btnSel" style="flex:0 0 auto">☑️ เลือก</button>
       <button class="btn" id="btnReload" style="flex:0 0 52px">🔄</button>
     </div>
     <div class="hint" id="runInfo"></div>
@@ -257,6 +263,8 @@ a{color:var(--brand)}a.btn{text-decoration:none}
 </section>
 </main>
 
+<div class="selbar hidden" id="selBar"></div>
+<div class="selbar hidden" id="batchBar" style="background:#7c2d12"></div>
 <nav>
   <button class="on" data-v="cap"><b>📷</b><span data-t="nav_cap">ถ่ายรูป</span></button>
   <button data-v="list"><b>📋</b><span data-t="nav_list">รายการ</span></button>
@@ -419,6 +427,7 @@ $$('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 function show(v){
   $$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   $$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  if(v!=='list'&&typeof renderSelBar==='function'){const sb=document.getElementById('selBar');if(sb)sb.classList.add('hidden')}
   if(v==='list'||v==='exp')loadList();
   if(v==='exp')loadPack();
   if(v==='post')loadPost();
@@ -634,27 +643,70 @@ async function loadList(){
 }
 function renderList(){
   const c={};LIST.forEach(p=>c[p.status]=(c[p.status]||0)+1);
-  const cutFail=p=>/ตัดพื้นหลังไม่ผ่าน/.test(String(p.error||'')),nFail=LIST.filter(cutFail).length;
+  const cutFail=p=>/ตัดพื้นหลังไม่ผ่าน/.test(String(p.error||'')),nFail=LIST.filter(cutFail).length,nQ=LIST.filter(p=>p.q).length;
   const A=aiSite();$('#aiPick').innerHTML='<span class="hint" style="margin:0 4px 0 0;align-self:center">🎨 ทำรูปด้วย:</span>'+Object.entries(AI_SITES).map(([k,v])=>`<button class="chip ${k===A.k?'on':''}" data-k="${k}">${k===A.k?'✅ ':''}${v.name}</button>`).join('');
   $$('#aiPick .chip').forEach(b=>b.onclick=()=>{try{localStorage.setItem('aiSite',b.dataset.k)}catch(e){}renderList();toast('ทำรูปด้วย '+aiSite().name)});
-  $('#filters').innerHTML=STS.map(s=>`<button class="chip ${s===FILTER?'on':''}" data-s="${s}">${s} ${s==='ทั้งหมด'?LIST.length:(c[s]||0)}</button>`).join('')+(nFail?`<button class="chip ${FILTER==='CUTFAIL'?'on':''}" data-s="CUTFAIL">⚠️ ตัดพื้นไม่ผ่าน ${nFail}</button>`:'');
+  $('#filters').innerHTML=STS.map(s=>`<button class="chip ${s===FILTER?'on':''}" data-s="${s}">${s} ${s==='ทั้งหมด'?LIST.length:(c[s]||0)}</button>`).join('')+(nFail?`<button class="chip ${FILTER==='CUTFAIL'?'on':''}" data-s="CUTFAIL">⚠️ ตัดพื้นไม่ผ่าน ${nFail}</button>`:'')+(nQ?`<button class="chip ${FILTER==='AIQ'?'on':''}" data-s="AIQ">🤖 คิวแก้รูป ${nQ}</button>`:'');
   $$('#filters .chip').forEach(b=>b.onclick=()=>{FILTER=b.dataset.s;renderList()});
   const q=$('#q').value.trim().toLowerCase();
   if(!DFS.l)dfInit('l',renderList);
-  const rows=LIST.filter(p=>dfOk('l',p.created)&&(FILTER==='ทั้งหมด'||(FILTER==='CUTFAIL'?cutFail(p):p.status===FILTER))&&(!q||(p.id+' '+(p.name||'')+' '+(p.title||'')).toLowerCase().includes(q)));
+  const rows=LIST.filter(p=>dfOk('l',p.created)&&(FILTER==='ทั้งหมด'||(FILTER==='CUTFAIL'?cutFail(p):FILTER==='AIQ'?!!p.q:p.status===FILTER))&&(!q||(p.id+' '+(p.name||'')+' '+(p.title||'')).toLowerCase().includes(q)));
   dfInfo('l',rows.length,LIST.length);
-  $('#list').innerHTML=rows.length?rows.map(p=>`<div class="pcard" data-id="${esc(p.id)}">
+  $('#list').innerHTML=rows.length?rows.map(p=>`<div class="pcard ${SEL&&SEL.has(p.id)?'sel':''}" data-id="${esc(p.id)}">${SEL?`<div class="ck">${SEL.has(p.id)?'✓':''}</div>`:''}
     <img src="${img(p.thumb,200)}" loading="lazy">
     <div class="t"><div class="n">${esc(p.title||p.name||'(ยังไม่ได้ให้ AI ทำ)')}</div>
     <div class="m">${esc(p.id)} · ${p.qty} ชิ้น${p.nVar?' · 🎨 '+p.nVar+' แบบ':''}${p.price?' · ฿'+p.price:''} · ${esc(p.staff||'')}${p.created?' · 🕒 '+esc(String(p.created).slice(8,10)+'/'+String(p.created).slice(5,7)+' '+String(p.created).slice(11,16)):''}</div>
-    <span class="badge b-${String(p.status).replace(/\s/g,'')}">${esc(p.status)}</span>${cutFail(p)?' <span class="badge" style="background:#fee2e2;color:#b91c1c">⚠️ ตัดพื้นไม่ผ่าน</span>':''}
+    <span class="badge b-${String(p.status).replace(/\s/g,'')}">${esc(p.status)}</span>${cutFail(p)?' <span class="badge" style="background:#fee2e2;color:#b91c1c">⚠️ ตัดพื้นไม่ผ่าน</span>':''}${p.q?' <span class="badge" style="background:#e0e7ff;color:#3730a3">🤖 '+esc(p.q)+'</span>':''}
     ${p.exp.shopee?' 🟠':''}${p.exp.tiktok?' ⚫':''}${p.exp.lazada?' 🔵':''}</div></div>`).join(''):'<div class="card hint">ไม่มีรายการ</div>';
-  $$('.pcard').forEach(e=>e.onclick=()=>openDetail(e.dataset.id));
+  $$('.pcard').forEach(e=>e.onclick=()=>{if(SEL){const id=e.dataset.id;SEL.has(id)?SEL.delete(id):SEL.add(id);renderList();return}openDetail(e.dataset.id)});
+  renderSelBar();
   const pend=LIST.filter(p=>p.status==='รอ AI'||p.status==='ผิดพลาด').length;
   $('#btnRunAll').textContent=`🤖 ให้ AI ทำที่ค้าง (${pend})`;
   $('#btnRunAll').disabled=RUNNING||!pend;
 }
 $('#q').oninput=renderList;
+/* ---------- เลือกหลายรายการ → คิวแก้รูป / ส่งไป ChatGPT-Gemini ทีละชิ้นต่อเนื่อง ---------- */
+let SEL=null,BATCH=null;
+const WHITE_PROMPT='Create a clean e-commerce product photo of this exact product on a pure white background. Keep the product exactly the same as the photo: same shape, colors, and all printed text, labels and logos unchanged. Show the whole product, soft natural shadow underneath, square 1:1.';
+$('#btnSel').onclick=()=>{SEL=SEL?null:new Set();$('#btnSel').textContent=SEL?'✖ เลิกเลือก':'☑️ เลือก';renderList()};
+function renderSelBar(){
+  const b=$('#selBar');if(!SEL||!$('#v-list').classList.contains('on')){b.classList.add('hidden');return}
+  const n=SEL.size,vis=[...$$('#list .pcard')].map(e=>e.dataset.id);
+  b.classList.remove('hidden');
+  b.innerHTML=`<b style="flex:0 0 auto">เลือก ${n}</b><button class="btn sm" id="sAll">เลือกทั้งหน้า</button>
+    <button class="btn sm primary" id="sQueue" ${n?'':'disabled'}>🤖 เข้าคิวแก้รูป</button>
+    <button class="btn sm" id="sUnq" ${n?'':'disabled'}>เอาออกจากคิว</button>
+    <button class="btn sm ok" id="sSend" ${n?'':'disabled'}>📤 ส่งไป ${aiSite().name} ต่อเนื่อง</button>`;
+  $('#sAll').onclick=()=>{vis.forEach(id=>SEL.add(id));renderList()};
+  $('#sQueue').onclick=async()=>{try{LIST=await run('setAiQueue',[...SEL],true);toast('เข้าคิวแก้รูปแล้ว '+n+' ชิ้น — ดูได้ที่ปุ่ม 🤖 คิวแก้รูป',4000);SEL=new Set();renderList()}catch(e){toast(errMsg(e),4000)}};
+  $('#sUnq').onclick=async()=>{try{LIST=await run('setAiQueue',[...SEL],false);toast('เอาออกจากคิวแล้ว');SEL=new Set();renderList()}catch(e){toast(errMsg(e),4000)}};
+  $('#sSend').onclick=()=>{BATCH={ids:[...SEL],i:0};SEL=null;$('#btnSel').textContent='☑️ เลือก';renderList();renderBatch()};
+}
+async function renderBatch(){
+  const b=$('#batchBar');if(!BATCH){b.classList.add('hidden');return}
+  const id=BATCH.ids[BATCH.i],A=aiSite();
+  if(!id){b.classList.add('hidden');toast('✅ ครบทุกชิ้นแล้ว',4000);BATCH=null;loadList();return}
+  b.classList.remove('hidden');b.innerHTML=`<span class="spin"></span> กำลังโหลด ${esc(id)}...`;
+  let p;try{p=BATCH.p&&BATCH.p.id===id?BATCH.p:await run('getProduct',id)}catch(e){toast(errMsg(e));BATCH.i++;return renderBatch()}
+  BATCH.p=p;const f=(p.photosArr||[])[0];if(f)dataUrl(f).catch(()=>{});
+  const scene=(p.prompts||[])[0]&&p.prompts[0].prompt_en;
+  b.innerHTML=`<div style="flex:1 1 100%"><b>${BATCH.i+1}/${BATCH.ids.length}</b> ${esc(p.name||p.title_shopee||id)}</div>
+    <button class="btn sm" id="bWhite">📤 พื้นขาว</button>${scene?'<button class="btn sm" id="bScene">📤 ฉากเข้ากับสินค้า</button>':''}
+    <button class="btn sm ok" id="bPaste">📥 วางรูปที่ได้</button><button class="btn sm" id="bNext">ข้าม ▶</button><button class="btn sm" id="bStop">ปิด</button>
+    <div class="hint" style="flex:1 1 100%;color:#fed7aa;margin:0">กด 📤 → ที่ ${A.name} คลิกช่องพิมพ์ Ctrl+V แล้ว Enter → ได้รูปแล้วคลิกขวาคัดลอกรูป → กลับมากด 📥 (ระบบทำพื้นขาว+กรอบ+ป้ายให้)</div>`;
+  const send=async pr=>{if(!f)return toast('สินค้านี้ไม่มีรูปจริง');await sendPhoto(f,pr)};
+  $('#bWhite').onclick=()=>send(WHITE_PROMPT);if($('#bScene'))$('#bScene').onclick=()=>send(scene);
+  $('#bNext').onclick=()=>{BATCH.i++;renderBatch()};$('#bStop').onclick=()=>{BATCH=null;renderBatch();loadList()};
+  $('#bPaste').onclick=async()=>{const btn=$('#bPaste');btn.disabled=true;btn.innerHTML='<span class="spin"></span>';
+    try{const items=await navigator.clipboard.read();let blob=null;for(const it of items){const t=it.types.find(x=>/^image\//.test(x));if(t){blob=await it.getType(t);break}}
+      if(!blob){toast('ในคลิปบอร์ดยังไม่มีรูป — ที่ '+A.name+' คลิกขวาที่รูป → คัดลอกรูปภาพ',5000);btn.disabled=false;btn.textContent='📥 วางรูปที่ได้';return}
+      const before=new Set(p.extraArr||[]);CUR=await run('saveImage',id,'extra',await resize(blob,1600,.9),null);
+      const nid=(CUR.extraArr||[]).find(x=>!before.has(x));ORDER=String(CUR.img_order||'').split(',').filter(Boolean);
+      if(nid)await useAsBase(nid);
+      if(p.ai_queue)run('setAiQueue',[id],false).catch(()=>{});
+      toast('✅ ใส่รูปแล้ว → ชิ้นถัดไป',3000);BATCH.i++;BATCH.p=null;renderBatch();
+    }catch(e){toast(errMsg(e),5000);btn.disabled=false;btn.textContent='📥 วางรูปที่ได้'}};
+}
 $('#btnReload').onclick=loadList;
 let RUNNING=false;
 $('#btnRunAll').onclick=async()=>{
@@ -864,6 +916,10 @@ document.addEventListener('paste',e=>{
 async function sendToGemini(i){
   const prompt=$(`.pr[data-i="${i}"]`).value;
   const fid=(CUR.photosArr||[])[+(($('#srcIdx')||{}).value||0)]||(CUR.photosArr||[])[0];
+  return sendPhoto(fid,prompt);
+}
+async function sendPhoto(fid,prompt){
+  const pid=(BATCH&&BATCH.ids[BATCH.i])||(CUR&&CUR.id)||'photo';
   const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const A=aiSite(),openUrl=A.k==='chatgpt'?A.url+'?q='+encodeURIComponent(prompt):A.url;   // ChatGPT: ใส่ prompt ในช่องพิมพ์ให้เลย
   if(!mobile){
@@ -872,7 +928,7 @@ async function sendToGemini(i){
     let ok=false;
     try{await navigator.clipboard.write([new ClipboardItem({'image/png':pngP})]);ok=true}catch(e){console.warn('clipboard',e)}
     const win=window.open(openUrl,'_blank');
-    if(!ok){const a=document.createElement('a');a.href=await dataUrl(fid);a.download=CUR.id+'.jpg';a.click();
+    if(!ok){const a=document.createElement('a');a.href=await dataUrl(fid);a.download=pid+'.jpg';a.click();
       if(A.k!=='chatgpt')try{await navigator.clipboard.writeText(prompt)}catch(e){}
       toast('คัดลอกรูปไม่ได้ → ดาวน์โหลดรูปให้แล้ว ลากรูปใส่ '+A.name+(A.k==='chatgpt'?' แล้วกด Enter':' แล้ววาง prompt'),8000)}
     else if(A.k==='chatgpt')toast('✅ ใส่ prompt ให้แล้ว + รูปอยู่ในคลิปบอร์ด → ที่หน้า ChatGPT คลิกช่องพิมพ์ กด Ctrl+V แล้วกด Enter',9000);
@@ -884,11 +940,11 @@ async function sendToGemini(i){
   try{
     toast('กำลังเตรียมรูป...');
     const du=await dataUrl(fid),blob=await (await fetch(du)).blob();
-    const file=new File([blob],CUR.id+'.jpg',{type:blob.type||'image/jpeg'});
+    const file=new File([blob],pid+'.jpg',{type:blob.type||'image/jpeg'});
     if(navigator.canShare&&navigator.canShare({files:[file]})){
       try{await navigator.share({files:[file],text:prompt});return}catch(e){if(e.name==='AbortError')return}
     }
-    const a=document.createElement('a');a.href=du;a.download=CUR.id+'.jpg';a.click();
+    const a=document.createElement('a');a.href=du;a.download=pid+'.jpg';a.click();
     toast('บันทึกรูปแล้ว + คัดลอก prompt แล้ว → เปิดแอป '+A.name+' แนบรูป แล้ววาง prompt',6000);
     window.open(openUrl,'_blank');
   }catch(e){toast(errMsg(e),4000)}
