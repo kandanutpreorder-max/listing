@@ -127,6 +127,7 @@ a{color:var(--brand)}a.btn{text-decoration:none}
       <label class="btn big ghost"><input type="file" id="inLib" accept="image/*" multiple hidden>🖼️ <span data-t="pick">เลือกหลายรูป</span></label>
     </div>
     <label class="btn" style="width:100%;margin-top:8px;background:#ecfdf5;color:#047857"><input type="file" id="inBulk" accept="image/*" multiple hidden>🗂️ <span data-t="bulk">ลงหลายรายการ: 1 รูป = 1 สินค้า</span></label>
+    <div class="hint" data-t="tips" style="background:#fff7ed;border-radius:8px;padding:6px 8px;color:#9a3412"></div>
     <div class="hint" data-t="hint1">ถ่ายได้หลายมุม (สูงสุด 8 รูป) รูปแรก = รูปหลักที่ AI ใช้แต่งรูป กด ⭐ เพื่อเปลี่ยน</div>
   </div>
 
@@ -377,8 +378,8 @@ const errMsg=e=>(e&&e.message)||String(e);
 
 /* ---------- ภาษา ไทย / พม่า ---------- */
 const T={
- th:{staff:'ชื่อพนักงาน',photos:'รูปสินค้า',shoot:'ถ่ายรูป',pick:'เลือกหลายรูป',hint1:'ถ่ายได้หลายมุม (สูงสุด 8 รูป) รูปแรก = รูปหลักที่ AI ใช้แต่งรูป กด ⭐ เพื่อเปลี่ยน',qty:'จำนวน',price:'ราคาขาย (ไม่ใส่ก็ได้)',cond:'สภาพสินค้า',sku:'รหัสสินค้า / QR (ไม่ใส่ก็ได้)',scan:'สแกน',more:'น้ำหนัก / ขนาด (ไม่ใส่ก็ได้ AI จะประมาณให้)',weight:'น้ำหนัก (กรัม)',size:'ขนาด ยาว × กว้าง × สูง (ซม.)',extra:'ข้อมูลเพิ่มเติม (ไม่ใส่ก็ได้)',extraPh:'เช่น ยี่ห้อ รุ่น ขนาด ใช้งานได้ปกติ มีรอยตรงไหน ของในกล่องมีอะไรบ้าง — ยิ่งใส่ AI ยิ่งหาข้อมูลแม่น',aiNow:'ให้ AI ทำทันทีหลังบันทึก',save:'💾 บันทึก แล้วถ่ายชิ้นต่อไป',needPhoto:'ใส่รูปอย่างน้อย 1 รูป',needStaff:'ใส่ชื่อพนักงานก่อน',saved:'บันทึกแล้ว',uploading:'กำลังอัปโหลด',failed:'อัปโหลดไม่สำเร็จ',retry:'ลองใหม่',max8:'ใส่ได้สูงสุด 8 รูป',qrFail:'อ่าน QR ไม่ได้ ลองถ่ายใหม่ให้ชัดขึ้น',nav_cap:'ถ่ายรูป',nav_list:'รายการ',nav_exp:'ส่งออก',nav_post:'โพสต์',lang:'🇲🇲 မြန်မာ',camSave:'บันทึก+ชิ้นต่อไป',camDone:'ยืนยันรูป',camHint:'กดปุ่มส้มถ่ายรัวได้เลย • แตะรูปเล็กเพื่อลบ',camNo:'เปิดกล้องในแอปไม่ได้ ใช้กล้องปกติแทน',bulk:'ลงหลายรายการ: 1 รูป = 1 สินค้า',bulkQ:'เพิ่มเข้าคิว {n} สินค้า (สภาพ: {c})',mMulti:'📷 หลายรูป/ชิ้น',mSingle:'⚡ 1 รูป = 1 ชิ้น',singleSaved:'บันทึกแล้ว ถ่ายชิ้นต่อไปได้เลย',orig:'แหล่งสินค้า',vars:'ตัวเลือก สี / ลาย',varsHint:'(ถ้ามีหลายแบบ ถ่ายแบบละ 1 รูป ไม่ใส่ก็ได้)',varShot:'ถ่ายทีละแบบ',varPick:'เลือกหลายแบบ',varName:'ชื่อแบบ (เว้นว่าง = AI ตั้งให้)',varTotal:'{n} แบบ · รวม {q} ชิ้น'},
- my:{staff:'ဝန်ထမ်းအမည်',photos:'ပစ္စည်းဓာတ်ပုံ',shoot:'ဓာတ်ပုံရိုက်ရန်',pick:'ဓာတ်ပုံများ ရွေးရန်',hint1:'ထောင့်စုံမှ ရိုက်ပါ (အများဆုံး ၈ ပုံ)။ ပထမပုံ = ပင်မပုံ။ ⭐ နှိပ်၍ ပြောင်းနိုင်သည်',qty:'အရေအတွက်',price:'ရောင်းဈေး (မထည့်လည်းရ)',cond:'ပစ္စည်းအခြေအနေ',sku:'ပစ္စည်းကုဒ် / QR (မထည့်လည်းရ)',scan:'စကန်',more:'အလေးချိန် / အရွယ်အစား (မထည့်လည်းရ)',weight:'အလေးချိန် (ဂရမ်)',size:'အရွယ်အစား အလျား × အနံ × အမြင့် (စင်တီမီတာ)',extra:'အချက်အလက် ထပ်ဆောင်း (မထည့်လည်းရ)',extraPh:'ဥပမာ - တံဆိပ်၊ မော်ဒယ်၊ အရွယ်အစား၊ ကောင်းကောင်းအလုပ်လုပ်သည်၊ အစင်းရာ ရှိသည့်နေရာ',aiNow:'သိမ်းပြီးတာနဲ့ AI ကို ချက်ချင်း လုပ်ခိုင်းမည်',save:'💾 သိမ်းပြီး နောက်တစ်ခု ရိုက်ရန်',needPhoto:'ဓာတ်ပုံ အနည်းဆုံး ၁ ပုံ ထည့်ပါ',needStaff:'ဝန်ထမ်းအမည် အရင်ထည့်ပါ',saved:'သိမ်းပြီးပါပြီ',uploading:'တင်နေသည်',failed:'တင်မရပါ',retry:'ပြန်ကြိုးစားရန်',max8:'အများဆုံး ၈ ပုံသာ ထည့်နိုင်သည်',qrFail:'QR ဖတ်မရပါ။ ပြန်ရိုက်ပါ',nav_cap:'ဓာတ်ပုံ',nav_list:'စာရင်း',nav_exp:'ထုတ်ယူ',nav_post:'ပို့စ်',lang:'🇹🇭 ไทย',camSave:'သိမ်း+နောက်တစ်ခု',camDone:'ဓာတ်ပုံ အတည်ပြု',camHint:'လိမ္မော်ခလုတ်ကို ဆက်တိုက်နှိပ်ပါ • ပုံငယ်ကိုနှိပ်၍ ဖျက်ပါ',camNo:'ကင်မရာ မဖွင့်နိုင်ပါ',bulk:'ပစ္စည်းအများ: ၁ ပုံ = ၁ ခု',bulkQ:'ပစ္စည်း {n} ခု တန်းစီထားသည်',mMulti:'📷 ပုံများ/ခု',mSingle:'⚡ ၁ ပုံ = ၁ ခု',singleSaved:'သိမ်းပြီး၊ နောက်တစ်ခု ရိုက်ပါ',orig:'ပစ္စည်းရင်းမြစ်',vars:'အရောင် / ပုံစံ ရွေးချယ်မှု',varsHint:'(ပုံစံတစ်ခုလျှင် ၁ ပုံ၊ မထည့်လည်းရ)',varShot:'တစ်ခုချင်း ရိုက်ရန်',varPick:'ပုံများ ရွေးရန်',varName:'အမည် (ဗလာ = AI ပေးမည်)',varTotal:'{n} မျိုး · စုစုပေါင်း {q} ခု'}
+ th:{tips:'📸 ถ่ายให้สวย ตัดพื้นหลังได้เนียน: วางสินค้าบนพื้นเรียบสีตัดกับสินค้า (ของสีอ่อน→พื้นเข้ม) · เว้นพื้นรอบสินค้าทุกด้าน อย่าให้ชนขอบรูป · ใช้แสงจากหน้าต่าง ไม่ใช้แฟลช · อย่าใช้รูปที่เซฟจากแชต (รูปเล็ก ไม่คม)',small:'⚠️ รูปเล็กเกินไป ({w}px) {n} รูป — ตัดพื้นหลัง/ทำรูปจะไม่คม ใช้รูปต้นฉบับหรือถ่ายใหม่ด้วยปุ่ม 📷',staff:'ชื่อพนักงาน',photos:'รูปสินค้า',shoot:'ถ่ายรูป',pick:'เลือกหลายรูป',hint1:'ถ่ายได้หลายมุม (สูงสุด 8 รูป) รูปแรก = รูปหลักที่ AI ใช้แต่งรูป กด ⭐ เพื่อเปลี่ยน',qty:'จำนวน',price:'ราคาขาย (ไม่ใส่ก็ได้)',cond:'สภาพสินค้า',sku:'รหัสสินค้า / QR (ไม่ใส่ก็ได้)',scan:'สแกน',more:'น้ำหนัก / ขนาด (ไม่ใส่ก็ได้ AI จะประมาณให้)',weight:'น้ำหนัก (กรัม)',size:'ขนาด ยาว × กว้าง × สูง (ซม.)',extra:'ข้อมูลเพิ่มเติม (ไม่ใส่ก็ได้)',extraPh:'เช่น ยี่ห้อ รุ่น ขนาด ใช้งานได้ปกติ มีรอยตรงไหน ของในกล่องมีอะไรบ้าง — ยิ่งใส่ AI ยิ่งหาข้อมูลแม่น',aiNow:'ให้ AI ทำทันทีหลังบันทึก',save:'💾 บันทึก แล้วถ่ายชิ้นต่อไป',needPhoto:'ใส่รูปอย่างน้อย 1 รูป',needStaff:'ใส่ชื่อพนักงานก่อน',saved:'บันทึกแล้ว',uploading:'กำลังอัปโหลด',failed:'อัปโหลดไม่สำเร็จ',retry:'ลองใหม่',max8:'ใส่ได้สูงสุด 8 รูป',qrFail:'อ่าน QR ไม่ได้ ลองถ่ายใหม่ให้ชัดขึ้น',nav_cap:'ถ่ายรูป',nav_list:'รายการ',nav_exp:'ส่งออก',nav_post:'โพสต์',lang:'🇲🇲 မြန်မာ',camSave:'บันทึก+ชิ้นต่อไป',camDone:'ยืนยันรูป',camHint:'กดปุ่มส้มถ่ายรัวได้เลย • แตะรูปเล็กเพื่อลบ',camNo:'เปิดกล้องในแอปไม่ได้ ใช้กล้องปกติแทน',bulk:'ลงหลายรายการ: 1 รูป = 1 สินค้า',bulkQ:'เพิ่มเข้าคิว {n} สินค้า (สภาพ: {c})',mMulti:'📷 หลายรูป/ชิ้น',mSingle:'⚡ 1 รูป = 1 ชิ้น',singleSaved:'บันทึกแล้ว ถ่ายชิ้นต่อไปได้เลย',orig:'แหล่งสินค้า',vars:'ตัวเลือก สี / ลาย',varsHint:'(ถ้ามีหลายแบบ ถ่ายแบบละ 1 รูป ไม่ใส่ก็ได้)',varShot:'ถ่ายทีละแบบ',varPick:'เลือกหลายแบบ',varName:'ชื่อแบบ (เว้นว่าง = AI ตั้งให้)',varTotal:'{n} แบบ · รวม {q} ชิ้น'},
+ my:{tips:'📸 ပစ္စည်းနှင့် အရောင်ကွဲသော ညီညာသည့် ကြမ်းပြင်ပေါ်တင်ပါ · ပစ္စည်းပတ်လည် နေရာလွတ်ချန်ပါ · ပြတင်းပေါက်အလင်းသုံးပါ ဖလက်ရှ်မသုံးပါနှင့် · chat မှ သိမ်းထားသော ဓာတ်ပုံ မသုံးပါနှင့်',small:'⚠️ ဓာတ်ပုံ အရမ်းသေးနေသည် ({w}px) {n} ပုံ — မူရင်းဓာတ်ပုံ သုံးပါ သို့မဟုတ် 📷 ဖြင့် ပြန်ရိုက်ပါ',staff:'ဝန်ထမ်းအမည်',photos:'ပစ္စည်းဓာတ်ပုံ',shoot:'ဓာတ်ပုံရိုက်ရန်',pick:'ဓာတ်ပုံများ ရွေးရန်',hint1:'ထောင့်စုံမှ ရိုက်ပါ (အများဆုံး ၈ ပုံ)။ ပထမပုံ = ပင်မပုံ။ ⭐ နှိပ်၍ ပြောင်းနိုင်သည်',qty:'အရေအတွက်',price:'ရောင်းဈေး (မထည့်လည်းရ)',cond:'ပစ္စည်းအခြေအနေ',sku:'ပစ္စည်းကုဒ် / QR (မထည့်လည်းရ)',scan:'စကန်',more:'အလေးချိန် / အရွယ်အစား (မထည့်လည်းရ)',weight:'အလေးချိန် (ဂရမ်)',size:'အရွယ်အစား အလျား × အနံ × အမြင့် (စင်တီမီတာ)',extra:'အချက်အလက် ထပ်ဆောင်း (မထည့်လည်းရ)',extraPh:'ဥပမာ - တံဆိပ်၊ မော်ဒယ်၊ အရွယ်အစား၊ ကောင်းကောင်းအလုပ်လုပ်သည်၊ အစင်းရာ ရှိသည့်နေရာ',aiNow:'သိမ်းပြီးတာနဲ့ AI ကို ချက်ချင်း လုပ်ခိုင်းမည်',save:'💾 သိမ်းပြီး နောက်တစ်ခု ရိုက်ရန်',needPhoto:'ဓာတ်ပုံ အနည်းဆုံး ၁ ပုံ ထည့်ပါ',needStaff:'ဝန်ထမ်းအမည် အရင်ထည့်ပါ',saved:'သိမ်းပြီးပါပြီ',uploading:'တင်နေသည်',failed:'တင်မရပါ',retry:'ပြန်ကြိုးစားရန်',max8:'အများဆုံး ၈ ပုံသာ ထည့်နိုင်သည်',qrFail:'QR ဖတ်မရပါ။ ပြန်ရိုက်ပါ',nav_cap:'ဓာတ်ပုံ',nav_list:'စာရင်း',nav_exp:'ထုတ်ယူ',nav_post:'ပို့စ်',lang:'🇹🇭 ไทย',camSave:'သိမ်း+နောက်တစ်ခု',camDone:'ဓာတ်ပုံ အတည်ပြု',camHint:'လိမ္မော်ခလုတ်ကို ဆက်တိုက်နှိပ်ပါ • ပုံငယ်ကိုနှိပ်၍ ဖျက်ပါ',camNo:'ကင်မရာ မဖွင့်နိုင်ပါ',bulk:'ပစ္စည်းအများ: ၁ ပုံ = ၁ ခု',bulkQ:'ပစ္စည်း {n} ခု တန်းစီထားသည်',mMulti:'📷 ပုံများ/ခု',mSingle:'⚡ ၁ ပုံ = ၁ ခု',singleSaved:'သိမ်းပြီး၊ နောက်တစ်ခု ရိုက်ပါ',orig:'ပစ္စည်းရင်းမြစ်',vars:'အရောင် / ပုံစံ ရွေးချယ်မှု',varsHint:'(ပုံစံတစ်ခုလျှင် ၁ ပုံ၊ မထည့်လည်းရ)',varShot:'တစ်ခုချင်း ရိုက်ရန်',varPick:'ပုံများ ရွေးရန်',varName:'အမည် (ဗလာ = AI ပေးမည်)',varTotal:'{n} မျိုး · စုစုပေါင်း {q} ခု'}
 };
 const CONDS=[{v:'มือ 1 (ใหม่)',my:'ပစ္စည်းအသစ်'},{v:'มือ 2 สภาพดีมาก',my:'တစ်ပတ်ရစ် - အလွန်ကောင်း'},{v:'มือ 2 สภาพดี',my:'တစ်ပတ်ရစ် - ကောင်း'},{v:'มือ 2 มีตำหนิ',my:'တစ်ပတ်ရစ် - အပြစ်အနာအဆာရှိ'}];
 const ORIGS=[{v:'JP',th:'🇯🇵 ญี่ปุ่นมือสอง',my:'🇯🇵 ဂျပန် တစ်ပတ်ရစ်'},{v:'TH',th:'🇹🇭 ของไทย',my:'🇹🇭 ထိုင်း'},{v:'CN',th:'🇨🇳 ของจีน',my:'🇨🇳 တရုတ်'},{v:'OTHER',th:'🌏 อื่นๆ/คละ',my:'🌏 အခြား'}];
@@ -487,21 +488,24 @@ function renderConds(){
   $('#conds').innerHTML=CONDS.map(c=>`<button class="chip ${c.v===COND?'on':''}" data-v="${esc(c.v)}">${esc(LANG==='my'?c.my:c.v)}</button>`).join('');
   $$('#conds .chip').forEach(b=>b.onclick=()=>{COND=b.dataset.v;ls('cond',COND);renderConds()});
 }
+let LAST_DIM=[0,0];
+function warnSmall(dims){const sm=dims.filter(m=>m&&m<700);if(sm.length)toast(t('small').replace('{w}',Math.min(...sm)).replace('{n}',sm.length),7000)}
 function resize(file,max=1280,q=.84){
   return new Promise((ok,ng)=>{
     const url=URL.createObjectURL(file);const im=new Image();
-    im.onload=()=>{let w=im.naturalWidth,h=im.naturalHeight;const s=Math.min(1,max/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
+    im.onload=()=>{let w=im.naturalWidth,h=im.naturalHeight;LAST_DIM=[w,h];const s=Math.min(1,max/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
       const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',q))};
     im.onerror=()=>{URL.revokeObjectURL(url);ng(new Error('อ่านรูปไม่ได้'))};
     im.src=url;
   });
 }
 async function addFiles(files){
+  const dims=[];
   for(const f of files){
     if(PH.length>=8){toast(t('max8'));break}
-    try{PH.push(await resize(f))}catch(e){toast(errMsg(e))}
+    try{PH.push(await resize(f));dims.push(Math.max(...LAST_DIM))}catch(e){toast(errMsg(e))}
   }
-  renderThumbs();
+  renderThumbs();warnSmall(dims);
 }
 $('#inCam').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
 
@@ -606,6 +610,7 @@ $('#inBulk').onchange=e=>{
   if(!$('#staff').value.trim()){$('#staff').focus();return toast(t('needStaff'))}
   ls('staff',$('#staff').value.trim());
   fs.forEach(f=>QUEUE.push(Object.assign(baseJob(),{file:f})));
+  Promise.all(fs.map(f=>createImageBitmap(f).then(b=>{const m=Math.max(b.width,b.height);b.close&&b.close();return m}).catch(()=>0))).then(warnSmall);
   toast(t('bulkQ').replace('{n}',fs.length).replace('{c}',COND),3500);renderQueue();pump();
 };
 let ACTIVE=0;const UPLOAD_PAR=2;
@@ -1203,6 +1208,7 @@ async function getCut(fid,model,shape){
   const removeBg=model==='birefnet'?null:await bgLib();
   // ตัวตัดดูรูปที่ ~1024px → ส่งรูปย่อไปหา "หน้ากาก" แล้วขยายหน้ากากกลับมาใช้กับรูปจริงความละเอียดสูง (ขอบคมกว่าเดิม)
   const im0=await loadImg(await dataUrl(fid)),M=Math.max(im0.naturalWidth,im0.naturalHeight),k=Math.min(1,1024/M);
+  if(M<700)toast(`⚠️ รูปต้นฉบับเล็กมาก (${M}px) — ตัด/แต่งรูปจะไม่คม ควรถ่ายใหม่หรือใช้รูปต้นฉบับ`,6000);
   const c0=document.createElement('canvas');c0.width=Math.round(im0.naturalWidth*k);c0.height=Math.round(im0.naturalHeight*k);c0.getContext('2d').drawImage(im0,0,0,c0.width,c0.height);
   const src=await new Promise(r=>c0.toBlob(r,'image/png'));
   const cfg=(dev,type)=>({model,device:dev,output:{format:'image/png',type},progress:(kk,c,t)=>{
@@ -1210,7 +1216,7 @@ async function getCut(fid,model,shape){
     else setProg('<span class="spin"></span> กำลังตัดพื้นหลัง...');}});
   if(model==='birefnet'){
     try{const mk=await birefMask(c0);setProg('<span class="spin"></span> กำลังเก็บขอบให้เนียน...');await new Promise(r=>setTimeout(r,0));
-      const ref=matteFull(im0,mk,Math.min(1,2000/M),shape),q=ref.whole?{pass:true,why:'',score:2}:alphaQuality(ref),cut=trimAlpha(ref);cut.q=q;cut.whole=ref.whole;CUT[key]=cut;setProg('');return cut}
+      const ref=matteFull(im0,mk,Math.min(1,2000/M),shape),q=ref.whole?{pass:true,why:'',score:2}:alphaQuality(ref),cut=autoTone(trimAlpha(ref));cut.q=q;cut.whole=ref.whole;CUT[key]=cut;setProg('');return cut}
     catch(e){console.warn(e);BIREF_FAIL=true;toast('BiRefNet ใช้ไม่ได้ในเครื่องนี้ → สลับเป็นตัวตัดมาตรฐาน',4000);return getCut(fid,BOOT.cutModel||'isnet_fp16',shape)}
   }
   let blob;
@@ -1220,7 +1226,7 @@ async function getCut(fid,model,shape){
   catch(e){if(BG_DEVICE!=='gpu')throw e;BG_DEVICE='cpu';blob=await go('cpu')}
   const u=URL.createObjectURL(blob);const mk=await loadImg(u);URL.revokeObjectURL(u);
   setProg('<span class="spin"></span> กำลังเก็บขอบให้เนียน...');await new Promise(r=>setTimeout(r,0));
-  const ref=matteFull(im0,mk,Math.min(1,2000/M),shape),q=ref.whole?{pass:true,why:'',score:2}:alphaQuality(ref),cut=trimAlpha(ref);cut.q=q;cut.whole=ref.whole;
+  const ref=matteFull(im0,mk,Math.min(1,2000/M),shape),q=ref.whole?{pass:true,why:'',score:2}:alphaQuality(ref),cut=autoTone(trimAlpha(ref));cut.q=q;cut.whole=ref.whole;
   if(ref.whole&&shape!=='whole')toast('สินค้าเต็มรูป ไม่มีพื้นหลังให้ตัด → ใช้รูปจริงทั้งรูปแทน (ถ่ายให้เห็นพื้นรอบสินค้าจะตัดได้สวยกว่า)',6000);
   CUT[key]=cut;setProg('');return cut;
 }
@@ -1263,6 +1269,43 @@ async function bestCut(id,photos,log){
   best.failed=true;return best;
 }
 /* ขอบเนียนแบบใหม่: ขยายหน้ากากด้วยการเกลี่ยแบบนุ่ม + ลบเศษชิ้นเล็ก + ล้างสีพื้นหลังที่ติดขอบ (ขอบไม่เป็นขอบขาว/ขอบเทา) */
+/* guided filter เฉพาะแถบขอบ (He et al.) — ใช้ความสว่างของรูปจริงเป็นตัวนำ ให้ขอบหน้ากากตรงกับขอบวัตถุจริง */
+function refineEdge(A,d,W,H){
+  const N=W*H,r=Math.max(2,Math.round(Math.max(W,H)/450)),eps=4e-4;
+  const G=new Float32Array(N);for(let i=0;i<N;i++)G[i]=(d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114)/255;
+  // แถบขอบ = จุดที่ค่าหน้ากากยังไม่ชัด (ไม่ใช่ 0 หรือ 1) แล้วขยายออก
+  const dil=(m,rr)=>{const t=new Uint8Array(N),o=new Uint8Array(N);
+    for(let y=0;y<H;y++){let last=-1e9;for(let x=0;x<W;x++){if(m[y*W+x])last=x;t[y*W+x]=x-last<=rr?1:0}last=1e9;for(let x=W-1;x>=0;x--){if(m[y*W+x])last=x;if(last-x<=rr)t[y*W+x]=1}}
+    for(let x=0;x<W;x++){let last=-1e9;for(let y=0;y<H;y++){if(t[y*W+x])last=y;o[y*W+x]=y-last<=rr?1:0}last=1e9;for(let y=H-1;y>=0;y--){if(t[y*W+x])last=y;if(last-y<=rr)o[y*W+x]=1}}
+    return o};
+  const band=new Uint8Array(N);let nb=0;for(let i=0;i<N;i++)if(A[i]>.03&&A[i]<.97){band[i]=1;nb++}
+  if(!nb||nb>N*.35)return;   // ไม่มีขอบ หรือหน้ากากเละทั้งรูป → ไม่ยุ่ง
+  const D0=dil(band,r+1),D1=dil(D0,r),a=new Float32Array(N),b=new Float32Array(N),wn=(2*r+1)*(2*r+1);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!D1[i])continue;
+    let sI=0,sP=0,sII=0,sIP=0,n=0;const y0=Math.max(0,y-r),y1=Math.min(H-1,y+r),x0=Math.max(0,x-r),x1=Math.min(W-1,x+r);
+    for(let yy=y0;yy<=y1;yy++){let j=yy*W+x0;for(let xx=x0;xx<=x1;xx++,j++){const g=G[j],p=A[j];sI+=g;sP+=p;sII+=g*g;sIP+=g*p;n++}}
+    const mI=sI/n,mP=sP/n,v=sII/n-mI*mI,cv=sIP/n-mI*mP,aa=cv/(v+eps);a[i]=aa;b[i]=mP-aa*mI}
+  const out=new Float32Array(N);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!D0[i])continue;
+    let sa=0,sb=0,n=0;const y0=Math.max(0,y-r),y1=Math.min(H-1,y+r),x0=Math.max(0,x-r),x1=Math.min(W-1,x+r);
+    for(let yy=y0;yy<=y1;yy++){let j=yy*W+x0;for(let xx=x0;xx<=x1;xx++,j++){if(D1[j]){sa+=a[j];sb+=b[j];n++}}}
+    if(n){const q=(sa/n)*G[i]+sb/n;out[i]=q<0?0:q>1?1:q}else out[i]=A[i]}
+  for(let i=0;i<N;i++)if(D0[i])A[i]=out[i];
+}
+/* ปรับโทนสินค้าอัตโนมัติแบบเบาๆ (ไม่เปลี่ยนสีจนผิดจากของจริง): ยืดช่วงแสงถ้ารูปทึม + แก้สีอมเหลือง/ฟ้าเล็กน้อย */
+function autoTone(cv){
+  const x=cv.getContext('2d',{willReadFrequently:true}),im=x.getImageData(0,0,cv.width,cv.height),d=im.data,n=d.length/4;
+  const hist=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)];let cnt=0,sr=0,sg=0,sb=0;
+  for(let i=0;i<n;i++){if(d[i*4+3]<160)continue;const r=d[i*4],g=d[i*4+1],b=d[i*4+2];hist[0][r]++;hist[1][g]++;hist[2][b]++;cnt++;sr+=r;sg+=g;sb+=b}
+  if(cnt<500)return cv;
+  const pct=(h,q)=>{let s=0;for(let v=0;v<256;v++){s+=h[v];if(s>=cnt*q)return v}return 255};
+  const lo=Math.min(pct(hist[0],.005),pct(hist[1],.005),pct(hist[2],.005)),hi=Math.max(pct(hist[0],.995),pct(hist[1],.995),pct(hist[2],.995));
+  const k=.5,L=lo*k,Hh=255-(255-hi)*k,sc=255/Math.max(60,Hh-L);   // ยืดแค่ครึ่งทาง กันเกินจริง
+  const avg=(sr+sg+sb)/3/cnt,wb=[sr/cnt,sg/cnt,sb/cnt].map(m=>{const f=avg/Math.max(1,m);return 1+Math.max(-.06,Math.min(.06,(f-1)*.35))});   // แก้สีเพี้ยนได้ไม่เกิน 6%
+  const lut=[0,1,2].map(c=>{const t=new Uint8ClampedArray(256);for(let v=0;v<256;v++)t[v]=Math.round((v*wb[c]-L)*sc);return t});
+  for(let i=0;i<n;i++){if(!d[i*4+3])continue;d[i*4]=lut[0][d[i*4]];d[i*4+1]=lut[1][d[i*4+1]];d[i*4+2]=lut[2][d[i*4+2]]}
+  x.putImageData(im,0,0);return cv;
+}
 function matteFull(im0,mk,kf,shape){
   const W=Math.round(im0.naturalWidth*kf),H=Math.round(im0.naturalHeight*kf),N=W*H;
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
@@ -1280,7 +1323,44 @@ function matteFull(im0,mk,kf,shape){
   const big=Math.max(0,...sizes),keep=sizes.map(n=>n>=big*.04);
   // ขยายพื้นที่ที่เก็บไว้ 2 ช่อง กันขอบบางๆ ของสินค้าโดนลบ
   const kp=new Uint8Array(sw*sh);for(let y=0;y<sh;y++)for(let i=0;i<sw;i++){let v=0;for(let dy=-2;dy<=2&&!v;dy++)for(let dx=-2;dx<=2;dx++){const X=i+dx,Y=y+dy;if(X<0||Y<0||X>=sw||Y>=sh)continue;const l=lab[Y*sw+X];if(l&&keep[l]){v=1;break}}kp[y*sw+i]=v}
-  for(let y=0;y<H;y++){const ry=Math.min(sh-1,y*sh/H|0);for(let i=0;i<W;i++){if(!kp[ry*sw+Math.min(sw-1,i*sw/W|0)])A[y*W+i]=0}}
+  // กล่อง/แผ่นที่ตัวตัด "เห็นจางๆ" ทั้งชิ้น (เช่น หน้ากล่องสีเข้ม ตัวตัดเก็บแค่รูปคน/ลวดลายชัดๆ) → ใช้เงาจางทั้งชิ้นเติมให้เต็ม
+  let solidFill=false;const sil=new Uint8Array(sw*sh);
+  if(shape!=='edge'){
+    const low=new Uint8Array(sw*sh),lowV=new Float32Array(sw*sh);let nStrong=0;
+    for(let y=0;y<sh;y++)for(let i=0;i<sw;i++){const X=Math.min(W-1,Math.round((i+.5)*W/sw)),Y=Math.min(H-1,Math.round((y+.5)*H/sh)),v=A[Y*W+X];lowV[y*sw+i]=v;if(v>.06)low[y*sw+i]=1;if(v>.5)nStrong++}
+    const reach=new Uint8Array(sw*sh),st=[];for(let i=0;i<sw;i++)st.push(i,(sh-1)*sw+i);for(let y=0;y<sh;y++)st.push(y*sw,y*sw+sw-1);
+    while(st.length){const k=st.pop();if(reach[k]||low[k])continue;reach[k]=1;const yy=k/sw|0,xx=k%sw;if(xx>0)st.push(k-1);if(xx<sw-1)st.push(k+1);if(yy>0)st.push(k-sw);if(yy<sh-1)st.push(k+sw)}
+    {// เก็บเฉพาะเงาก้อนใหญ่สุด (ทิ้งจุดเล็กๆ) → ทำให้ส่วนอื่นเป็นพื้นหลัง
+      const lb=new Int32Array(sw*sh);let best=0,bestN=0,L=0;
+      for(let i0=0;i0<sw*sh;i0++)if(!reach[i0]&&!lb[i0]){L++;let n=0;const q=[i0];lb[i0]=L;while(q.length){const k=q.pop();n++;const yy=k/sw|0,xx=k%sw;for(const j of [xx>0?k-1:-1,xx<sw-1?k+1:-1,yy>0?k-sw:-1,yy<sh-1?k+sw:-1])if(j>=0&&!reach[j]&&!lb[j]){lb[j]=L;q.push(j)}}if(n>bestN){bestN=n;best=L}}
+      for(let i0=0;i0<sw*sh;i0++)if(!reach[i0]&&lb[i0]!==best)reach[i0]=1}
+    const pts=[];let nS=0,l=sw,r=-1,t=sh,b=-1;for(let y=0;y<sh;y++)for(let i=0;i<sw;i++)if(!reach[y*sw+i]){nS++;pts.push([i,y]);if(i<l)l=i;if(i>r)r=i;if(y<t)t=y;if(y>b)b=y}
+    if(nS>40){
+      pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+      const lo=[],up=[];for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
+      for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}
+      const hull=lo.slice(0,-1).concat(up.slice(0,-1));let ha=0;for(let i=0;i<hull.length;i++){const p=hull[i],q=hull[(i+1)%hull.length];ha+=p[0]*q[1]-q[0]*p[1]}ha=Math.abs(ha)/2+hull.length/2;
+      const solidity=nS/Math.max(1,ha),touch=(l<=0)+(r>=sw-1)+(t<=0)+(b>=sh-1);
+      // ข้างในต้องเป็น "จางๆ" (ตัวตัดไม่แน่ใจ) ไม่ใช่ "ว่างจริง" (รูของห่วง/หูแก้ว) — กันเติมรูที่ควรโปร่ง
+      // ดูสีจริง: ส่วนข้างในที่ "ว่าง" ถ้าสีเหมือนพื้นหลังรอบนอก = รูจริง (ห้ามเติม) / ถ้าสีต่างจากพื้นหลัง = เป็นเนื้อสินค้าที่ตัวตัดมองข้าม
+      const lc=document.createElement('canvas');lc.width=sw;lc.height=sh;const lx=lc.getContext('2d',{willReadFrequently:true});lx.drawImage(im0,0,0,sw,sh);const ld=lx.getImageData(0,0,sw,sh).data;
+      let br=0,bgc=0,bb=0,bn=0;for(let i0=0;i0<sw*sh;i0++)if(reach[i0]){br+=ld[i0*4];bgc+=ld[i0*4+1];bb+=ld[i0*4+2];bn++}
+      br/=Math.max(1,bn);bgc/=Math.max(1,bn);bb/=Math.max(1,bn);
+      let sd=0;for(let i0=0;i0<sw*sh;i0++)if(reach[i0]){const dr=ld[i0*4]-br,dg=ld[i0*4+1]-bgc,db=ld[i0*4+2]-bb;sd+=dr*dr+dg*dg+db*db}sd=Math.sqrt(sd/Math.max(1,bn));
+      const tol=Math.max(28,sd*2.2);let nEmpty=0,holeLike=0;
+      for(let i0=0;i0<sw*sh;i0++)if(!reach[i0]&&lowV[i0]<=.06){nEmpty++;const dr=ld[i0*4]-br,dg=ld[i0*4+1]-bgc,db=ld[i0*4+2]-bb;if(Math.sqrt(dr*dr+dg*dg+db*db)<tol)holeLike++}
+      if(solidity>.9&&nStrong<nS*.75&&holeLike<=Math.max(8,nEmpty*.25)&&touch<=2&&nS<sw*sh*.9){
+        // เติมเต็มที่ความละเอียดจริง: ทุกจุดที่ไม่ใช่พื้นหลังที่ต่อถึงขอบรูป = สินค้า
+        const bgR=new Uint8Array(N),stack=new Int32Array(N);let sp=0;const push=k=>{if(!bgR[k]&&A[k]<=.06){bgR[k]=1;stack[sp++]=k}};
+        for(let i=0;i<W;i++){push(i);push((H-1)*W+i)}for(let y=0;y<H;y++){push(y*W);push(y*W+W-1)}
+        while(sp){const k=stack[--sp],yy=k/W|0,xx=k-yy*W;if(xx>0)push(k-1);if(xx<W-1)push(k+1);if(yy>0)push(k-W);if(yy<H-1)push(k+W)}
+        for(let y=0;y<sh;y++)for(let i=0;i<sw;i++)if(!reach[y*sw+i])for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=i+dx,Y=y+dy;if(X>=0&&Y>=0&&X<sw&&Y<sh)sil[Y*sw+X]=1}
+        for(let y=0;y<H;y++){const ry=Math.min(sh-1,y*sh/H|0);for(let i=0;i<W;i++){const k=y*W+i;if(!bgR[k]&&sil[ry*sw+Math.min(sw-1,i*sw/W|0)])A[k]=1}}
+        solidFill=true;c.full=true;
+      }
+    }
+  }
+  for(let y=0;y<H;y++){const ry=Math.min(sh-1,y*sh/H|0);for(let i=0;i<W;i++){const k=ry*sw+Math.min(sw-1,i*sw/W|0);if(!kp[k]&&!sil[k])A[y*W+i]=0}}
   // เต็มชิ้น: สินค้าแบน/กล่อง/แพ็ก ที่ตัวตัดเก็บแค่ลวดลายเป็นหลายชิ้น → เติมเป็นรูปทรงเดียวทั้งแผ่น (เปลือกนูนรอบทุกชิ้น)
   const kept=sizes.map((n,i)=>i&&keep[i]?n:0).sort((a,b)=>b-a);
   const multi=kept[1]>=kept[0]*.15;
@@ -1288,7 +1368,7 @@ function matteFull(im0,mk,kf,shape){
     const bg=new Uint8Array(sw*sh),st=[];for(let i=0;i<sw;i++){st.push(i,(sh-1)*sw+i)}for(let y=0;y<sh;y++){st.push(y*sw,y*sw+sw-1)}
     while(st.length){const k=st.pop();if(bg[k]||on[k])continue;bg[k]=1;const yy=k/sw|0,xx=k%sw;if(xx>0)st.push(k-1);if(xx<sw-1)st.push(k+1);if(yy>0)st.push(k-sw);if(yy<sh-1)st.push(k+sw)}
     for(let i=0;i<sw*sh;i++)if(!on[i]&&!bg[i])holes++}
-  if(shape==='full'||(shape!=='edge'&&(multi||holes>big*.25))){
+  if(!solidFill&&(shape==='full'||(shape!=='edge'&&multi))){
     const pts=[];for(let y=0;y<sh;y++)for(let i=0;i<sw;i++){const l=lab[y*sw+i];if(l&&keep[l])pts.push([i+.5,y+.5])}
     pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
     const lo=[],up=[];for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
@@ -1309,10 +1389,12 @@ function matteFull(im0,mk,kf,shape){
     const m=.03,touch=(l<W*m)+(r>W*(1-m))+(t<H*m)+(b>H*(1-m)),area=r<0?0:(r-l)*(b-t)/(W*H);
     if(shape==='whole'||(touch>=3&&area>.55)||area>.88){A.fill(1);c.whole=true}
   }
+  x.drawImage(im0,0,0,W,H);const img=x.getImageData(0,0,W,H),d=img.data;
+  // เก็บขอบให้ "เกาะ" ขอบจริงของสินค้าในรูปความละเอียดสูง (guided filter เฉพาะแถบขอบ) — หน้ากากจากรูปย่อจะไม่เบลอ/ล้นขอบ
+  if(!c.whole)refineEdge(A,d,W,H);
   // ปรับความนุ่มขอบ: ตัดฝ้าจางๆ ออก แต่ยังเหลือขอบไล่ระดับ (ไม่หยักเป็นขั้นบันได)
   for(let i=0;i<N;i++){let t=(A[i]-.12)/(.88-.12);t=t<0?0:t>1?1:t;A[i]=t*t*(3-2*t)}
   // ล้างสีพื้นหลังที่ติดขอบ: สีขอบ = สีเฉลี่ยของเนื้อสินค้าที่อยู่ใกล้ๆ
-  x.drawImage(im0,0,0,W,H);const img=x.getImageData(0,0,W,H),d=img.data;
   const R=Math.max(3,Math.round(Math.max(W,H)/300)),W1=W+1;
   const iR=new Float64Array(W1*(H+1)),iG=new Float64Array(W1*(H+1)),iB=new Float64Array(W1*(H+1)),iN=new Float64Array(W1*(H+1));
   for(let y=0;y<H;y++){let sr=0,sg=0,sb=0,sn=0;for(let i=0;i<W;i++){const p=y*W+i,h=A[p]>.9?1:0;sr+=d[p*4]*h;sg+=d[p*4+1]*h;sb+=d[p*4+2]*h;sn+=h;const q=(y+1)*W1+i+1;
