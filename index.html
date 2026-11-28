@@ -814,16 +814,18 @@ function priceRefHtml(r,c){
     ${refresh}${links}</div>`;
 }function promptsHtml(c){
   const ps=c.prompts||[];if(!ps.length)return '';
+  const A=aiSite();
   return `<div class="card"><div class="lbl">✨ Prompt รูปตามสไตล์ <small>AI เขียนให้ตามแนวสินค้า แก้ได้</small></div>
+    <div class="row" style="margin-bottom:8px;align-items:center"><span class="hint" style="margin:0">ทำรูปที่:</span><select id="aiSite" style="max-width:180px">${Object.entries(AI_SITES).map(([k,v])=>`<option value="${k}" ${k===A.k?'selected':''}>${v.name}</option>`).join('')}</select></div>
     ${ps.map((p,i)=>`<div style="margin-bottom:12px"><div class="hint" style="margin-bottom:4px"><b>${i+1}. ${esc(p.style_th||'สไตล์ '+(i+1))}</b></div>
       <textarea class="pr" data-i="${i}" style="min-height:110px;font-size:13px">${esc(p.prompt_en)}</textarea>
       <div class="row" style="margin-top:6px;flex-wrap:wrap">
         <button class="btn sm prCopy" data-i="${i}">📋 คัดลอก</button>
-        <button class="btn sm primary prSend" data-i="${i}">📤 ส่งไป Gemini (ฟรี)</button>
+        <button class="btn sm primary prSend" data-i="${i}">📤 ส่งไป ${A.name}</button>
         <button class="btn sm prGen" data-i="${i}">✨ สร้างเลย</button></div>
-      <label class="slot" data-i="${i}"><input type="file" accept="image/*" hidden class="slotIn" data-i="${i}">${p.result_id&&(c.extraArr||[]).includes(p.result_id)?`<img src="${img(p.result_id,400)}"><span>แตะเพื่อเปลี่ยนรูป</span>`:'<b>📥 ใส่รูปที่ได้จาก Gemini ตรงนี้</b><span>แตะเลือกรูป · ลากรูปมาวาง · หรือกด Ctrl+V</span>'}</label>
-      <button class="btn sm slotPaste" data-i="${i}" style="margin-top:6px">📋 วางรูปที่คัดลอกจาก Gemini</button></div>`).join('')}
-    <div class="hint">📤 <b>มือถือ:</b> กดส่งไป Gemini → เลือกแอป Gemini ในหน้าแชร์ → รูป + prompt ไปพร้อมกัน กดส่งได้เลย<br>🖥️ <b>คอม:</b> ระบบคัดลอกรูปให้ → ในหน้า Gemini กด Ctrl+V วางรูป → กด 📋 คัดลอก แล้ว Ctrl+V วาง prompt<br>ได้รูปแล้ว บันทึกรูป แล้วกด 📤 อัปโหลดด้านล่าง<br>✨ สร้างเลย: ระบบทำให้อัตโนมัติ (ต้องเปิด Billing Gemini ประมาณ 1-2 บาท/รูป)</div>
+      <label class="slot" data-i="${i}"><input type="file" accept="image/*" hidden class="slotIn" data-i="${i}">${p.result_id&&(c.extraArr||[]).includes(p.result_id)?`<img src="${img(p.result_id,400)}"><span>แตะเพื่อเปลี่ยนรูป</span>`:'<b>📥 ใส่รูปที่ได้จาก ${A.name} ตรงนี้</b><span>แตะเลือกรูป · ลากรูปมาวาง · หรือกด Ctrl+V</span>'}</label>
+      <button class="btn sm slotPaste" data-i="${i}" style="margin-top:6px">📋 วางรูปที่คัดลอกจาก ${A.name}</button></div>`).join('')}
+    <div class="hint">📤 <b>มือถือ:</b> กดส่งไป ${A.name} → เลือกแอป ${A.name} ในหน้าแชร์ → รูป + prompt ไปพร้อมกัน กดส่งได้เลย<br>🖥️ <b>คอม:</b> ระบบคัดลอกรูปให้ → ในหน้า ${A.name} กด Ctrl+V วางรูป → กด 📋 คัดลอก แล้ว Ctrl+V วาง prompt<br>ได้รูปแล้ว บันทึกรูป แล้วกด 📤 อัปโหลดด้านล่าง<br>✨ สร้างเลย: ระบบทำให้อัตโนมัติ (ต้องเปิด Billing Gemini ประมาณ 1-2 บาท/รูป)</div>
     <label class="btn" style="margin-top:8px;width:100%"><input type="file" id="upExtra" accept="image/*" multiple hidden>📤 อัปโหลดรูปที่ทำเสร็จ</label>
   </div>`;
 }
@@ -846,12 +848,15 @@ document.addEventListener('paste',e=>{
   const f=[...((e.clipboardData&&e.clipboardData.files)||[])].find(x=>/^image\//.test(x.type));
   if(f){e.preventDefault();addResult(f,ACTIVE_SLOT)}
 });
-/* ส่งรูปจริง + prompt ไป Gemini: มือถือใช้หน้าแชร์ของเครื่อง, คอมคัดลอกรูปเข้าคลิปบอร์ด */
+/* เว็บทำรูปที่เลือกได้ (จำไว้ในเครื่องนี้) */
+const AI_SITES={gemini:{name:'Gemini',url:'https://gemini.google.com/app'},chatgpt:{name:'ChatGPT',url:'https://chatgpt.com/'}};
+function aiSite(){let k='gemini';try{k=localStorage.getItem('aiSite')||'gemini'}catch(e){}if(!AI_SITES[k])k='gemini';return Object.assign({k},AI_SITES[k])}
+/* ส่งรูปจริง + prompt ไปเว็บทำรูป: มือถือใช้หน้าแชร์ของเครื่อง, คอมคัดลอกรูปเข้าคลิปบอร์ด */
 async function sendToGemini(i){
   const prompt=$(`.pr[data-i="${i}"]`).value;
   const fid=(CUR.photosArr||[])[+(($('#srcIdx')||{}).value||0)]||(CUR.photosArr||[])[0];
   const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  const win=mobile?null:window.open('https://gemini.google.com/app','_blank');   // เปิดก่อน กันโดนบล็อกป๊อปอัป
+  const A=aiSite(),win=mobile?null:window.open(A.url,'_blank');   // เปิดก่อน กันโดนบล็อกป๊อปอัป
   try{await navigator.clipboard.writeText(prompt)}catch(e){}
   try{
     toast('กำลังเตรียมรูป...');
@@ -862,16 +867,16 @@ async function sendToGemini(i){
         try{await navigator.share({files:[file],text:prompt});return}catch(e){if(e.name==='AbortError')return}
       }
       const a=document.createElement('a');a.href=du;a.download=CUR.id+'.jpg';a.click();
-      toast('บันทึกรูปแล้ว + คัดลอก prompt แล้ว → เปิดแอป Gemini แนบรูป แล้ววาง prompt',6000);
-      window.open('https://gemini.google.com/app','_blank');return;
+      toast('บันทึกรูปแล้ว + คัดลอก prompt แล้ว → เปิดแอป '+A.name+' แนบรูป แล้ววาง prompt',6000);
+      window.open(A.url,'_blank');return;
     }
     const im=await loadImg(du),cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.getContext('2d').drawImage(im,0,0);
     const png=await new Promise(r=>cv.toBlob(r,'image/png'));
     await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
-    toast('✅ คัดลอกรูปแล้ว → ที่หน้า Gemini กด Ctrl+V วางรูป แล้วกลับมากด 📋 คัดลอก prompt ไปวางต่อ',8000);
+    toast('✅ คัดลอกรูปแล้ว → ที่หน้า '+A.name+' กด Ctrl+V วางรูป แล้วกลับมากด 📋 คัดลอก prompt ไปวางต่อ',8000);
   }catch(e){
     if(!mobile){const a=document.createElement('a');a.href=await dataUrl(fid);a.download=CUR.id+'.jpg';a.click();
-      toast('ดาวน์โหลดรูปแล้ว (prompt คัดลอกไว้แล้ว) → ลากรูปใส่ Gemini แล้ววาง prompt',8000)}
+      toast('ดาวน์โหลดรูปแล้ว (prompt คัดลอกไว้แล้ว) → ลากรูปใส่ '+A.name+' แล้ววาง prompt',8000)}
     else toast(errMsg(e),4000);
   }
   if(win)try{win.focus()}catch(e){}
@@ -913,6 +918,7 @@ function bindDetail(){
   $$('.prCopy').forEach(b=>b.onclick=async()=>{const t=$(`.pr[data-i="${b.dataset.i}"]`).value;
     try{await navigator.clipboard.writeText(t);toast('คัดลอกแล้ว')}catch(e){const ta=$(`.pr[data-i="${b.dataset.i}"]`);ta.select();document.execCommand('copy');toast('คัดลอกแล้ว')}});
   $$('.prSend').forEach(b=>b.onclick=()=>sendToGemini(+b.dataset.i));
+  if($('#aiSite'))$('#aiSite').onchange=e=>{try{localStorage.setItem('aiSite',e.target.value)}catch(x){}const n=aiSite().name;$$('.prSend,.slotPaste,.slot b,#aiSite~*,.prSend~.hint').forEach(x=>x.textContent=x.textContent.replace(/Gemini|ChatGPT/g,n));const h=$('#aiSite').closest('.card').querySelector(':scope>.hint');if(h)h.innerHTML=h.innerHTML.replace(/(ส่งไป |แอป |หน้า )(Gemini|ChatGPT)/g,'$1'+n);toast('ใช้ '+n+' ทำรูป')};
   // ช่องใส่รูปผลลัพธ์จาก Gemini: แตะเลือก / ลากวาง / Ctrl+V / ปุ่มวางจากคลิปบอร์ด
   $$('.slotIn').forEach(inp=>inp.onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)addResult(f,+inp.dataset.i)});
   $$('.slot').forEach(sl=>{const i=+sl.dataset.i;sl.addEventListener('click',()=>ACTIVE_SLOT=i);
