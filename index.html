@@ -913,6 +913,10 @@ document.addEventListener('paste',e=>{
 });
 /* เว็บทำรูปที่เลือกได้ (จำไว้ในเครื่องนี้) */
 /* ส่งรูปจริง + prompt ไปเว็บทำรูป: มือถือใช้หน้าแชร์ของเครื่อง, คอมคัดลอกรูปเข้าคลิปบอร์ด */
+/* Gemini ใส่ prompt ผ่านลิงก์ไม่ได้ → พอกลับมาที่แอป คัดลอก prompt ให้อัตโนมัติ แล้วไปกด Ctrl+V ที่ Gemini ได้เลย */
+let PENDING_PROMPT='';
+window.addEventListener('focus',async()=>{if(!PENDING_PROMPT)return;const t=PENDING_PROMPT;PENDING_PROMPT='';
+  try{await navigator.clipboard.writeText(t);toast('📋 คัดลอก prompt ให้แล้ว → กลับไปหน้า Gemini กด Ctrl+V แล้ว Enter',8000)}catch(e){PENDING_PROMPT=t}});
 async function sendToGemini(i){
   const prompt=$(`.pr[data-i="${i}"]`).value;
   const fid=(CUR.photosArr||[])[+(($('#srcIdx')||{}).value||0)]||(CUR.photosArr||[])[0];
@@ -932,7 +936,7 @@ async function sendPhoto(fid,prompt){
       if(A.k!=='chatgpt')try{await navigator.clipboard.writeText(prompt)}catch(e){}
       toast('คัดลอกรูปไม่ได้ → ดาวน์โหลดรูปให้แล้ว ลากรูปใส่ '+A.name+(A.k==='chatgpt'?' แล้วกด Enter':' แล้ววาง prompt'),8000)}
     else if(A.k==='chatgpt')toast('✅ ใส่ prompt ให้แล้ว + รูปอยู่ในคลิปบอร์ด → ที่หน้า ChatGPT คลิกช่องพิมพ์ กด Ctrl+V แล้วกด Enter',9000);
-    else toast('✅ คัดลอกรูปแล้ว → ที่หน้า '+A.name+' กด Ctrl+V วางรูป แล้วกลับมากด 📋 คัดลอก prompt ไปวางต่อ',8000);
+    else{PENDING_PROMPT=prompt;toast('✅ คัดลอกรูปแล้ว → ที่หน้า '+A.name+' กด Ctrl+V วางรูป แล้วกลับมาที่แอปนี้ ระบบจะคัดลอก prompt ให้เอง',9000)}
     if(!win)toast('เบราว์เซอร์บล็อกการเปิดแท็บ — กดปุ่มอีกครั้ง หรืออนุญาตป๊อปอัปให้เว็บนี้',6000);
     return;
   }
