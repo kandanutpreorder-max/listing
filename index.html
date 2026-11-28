@@ -274,7 +274,7 @@ a{color:var(--brand)}a.btn{text-decoration:none}
 
 <!-- ============ หน้าตรวจ/แก้ ============ -->
 <div class="sheet hidden" id="detail">
-  <div class="top"><button class="pill" id="dBack">← กลับ</button><b id="dTitle"></b><button class="pill" id="dDel">🗑</button></div>
+  <div class="top"><button class="pill" id="dBack">← กลับ</button><b id="dTitle"></b><button class="pill" id="dDel" style="background:#fee2e2;color:#b91c1c">🗑 ลบสินค้า</button></div>
   <main id="dBody"></main>
   <div class="actions hidden" id="dActions">
     <button class="btn" id="dSave">💾 บันทึก</button>
@@ -677,9 +677,14 @@ function renderSelBar(){
     <button class="btn sm primary" id="sQueue" ${n?'':'disabled'}>🤖 เข้าคิวแก้รูป</button>
     <button class="btn sm" id="sUnq" ${n?'':'disabled'}>เอาออกจากคิว</button>
     <button class="btn sm ok" id="sSend" ${n?'':'disabled'}>📤 ส่งไป ${aiSite().name} ทีละชิ้น</button>
+    <button class="btn sm" id="sDel" ${n?'':'disabled'} style="background:#fee2e2;color:#b91c1c">🗑 ลบที่เลือก</button>
     <button class="btn sm ok" id="sAllScene" ${n?'':'disabled'}>🗂 ส่งรวม: ทำฉากพื้นหลัง</button>
     <button class="btn sm ok" id="sAll1" ${n?'':'disabled'}>🗂 ส่งรวม: พื้นขาว</button>`;
   $('#sAll').onclick=()=>{vis.forEach(id=>SEL.add(id));renderList()};
+  $('#sDel').onclick=async()=>{const ids=[...SEL];if(!ids.length||!confirm(`ลบสินค้า ${ids.length} รายการ และรูปทั้งหมด?\n(${ids.slice(0,8).join(', ')}${ids.length>8?' …':''})\nโฟลเดอร์รูปจะไปอยู่ในถังขยะ Google Drive กู้คืนได้ภายใน 30 วัน`))return;
+    const btn=$('#sDel');btn.disabled=true;let ok=0;
+    for(const id of ids){btn.innerHTML=`<span class="spin"></span> ${ok+1}/${ids.length}`;try{await run('deleteProduct',id);ok++}catch(e){toast(id+': '+errMsg(e),4000)}}
+    toast(`ลบแล้ว ${ok} รายการ`,4000);SEL=new Set();loadList()};
   $('#sQueue').onclick=async()=>{try{LIST=await run('setAiQueue',[...SEL],true);toast('เข้าคิวแก้รูปแล้ว '+n+' ชิ้น — ดูได้ที่ปุ่ม 🤖 คิวแก้รูป',4000);SEL=new Set();renderList()}catch(e){toast(errMsg(e),4000)}};
   $('#sUnq').onclick=async()=>{try{LIST=await run('setAiQueue',[...SEL],false);toast('เอาออกจากคิวแล้ว');SEL=new Set();renderList()}catch(e){toast(errMsg(e),4000)}};
   const comb=mode=>async()=>{const ids=[...SEL].slice(0,10);if(SEL.size>10)toast('ส่งรวมได้ครั้งละ 10 ชิ้น — ส่ง 10 ชิ้นแรกก่อน',4000);
