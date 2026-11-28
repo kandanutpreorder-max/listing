@@ -851,6 +851,7 @@ function renderDetail(){
       ${BOOT.whiteMode!=='OFF'?`<button class="btn sm" id="rgWhite">🔄 พื้นขาว</button>`:''}
       ${BOOT.sceneMode!=='OFF'?`<button class="btn sm" id="rgScene">🔄 จัดฉาก</button>`:''}
       <button class="btn sm" id="tgBanner">✏️ ป้ายขาย</button></div>
+    <button class="btn sm" id="manEdit" style="margin-top:8px;width:100%">✂️ ปรับขอบ + ขนาดเอง (ทำพื้นขาวจากรูปที่เลือก)</button>
     <div class="row" style="margin-top:8px"><span style="flex:0 0 auto" class="hint">รูปทรงตอนตัด:</span><select id="shapeSel"><option value="auto">อัตโนมัติ</option><option value="edge">ตามขอบสินค้า</option><option value="full">เต็มชิ้น (แผ่น กล่อง แพ็ก)</option><option value="whole">ใช้ทั้งรูป (ไม่ตัดพื้นหลัง)</option></select></div>
     ${BOOT.sceneMode==='TEMPLATE'?`<div class="row" style="margin-top:8px"><span style="flex:0 0 auto" class="hint">ฉาก:</span><select id="sceneType">${sceneTypeList().map(n=>`<option ${n===c.scene_type?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
       ${hasSceneFiles()?'':'<div class="hint">ยังไม่มีรูปฉากในโฟลเดอร์ "ฉากพื้นหลัง" — ใช้ฉากพื้นฐานไปก่อน</div>'}`:''}
@@ -1055,6 +1056,7 @@ function bindDetail(){
   $('#bnPreview').onclick=()=>composeBanner(readBanner(),false);
   $('#bnSave').onclick=()=>composeBanner(readBanner(),true);
   if($('#rgWhite'))$('#rgWhite').onclick=()=>regen('white');
+  if($('#manEdit'))$('#manEdit').onclick=()=>openManual();
   if($('#rgScene'))$('#rgScene').onclick=()=>regen('scene');
   $$('.dvN,.dvQ,.dvP').forEach(e=>e.addEventListener('input',syncVariants));
   $$('.cpy').forEach(b=>b.onclick=()=>{const v=($(`[data-k="${b.dataset.src}"]`).value||'').replace(/\{ราคา\}/g,($('[data-k=price]').value?Number($('[data-k=price]').value).toLocaleString()+' บาท':'ทักแชทสอบถามราคา'));copyText(v)});
@@ -1345,6 +1347,62 @@ function placeCut(c,cut,cx,cy,maxW,maxH,ang,shadowA){
   try{c.filter='brightness(1.04) contrast(1.06) saturate(1.08)'}catch(e){}
   c.drawImage(cut,-w/2,-h/2,w,h);c.restore();
   return {w:bw*s,h:bh*s};
+}
+/* ---------- ปรับเอง: ลากขอบครอป + ปรับขนาด/ตำแหน่งบนพื้นขาว ---------- */
+async function openManual(){
+  const list=allImages().filter(x=>x.kind!=='frame'&&x.kind!=='banner');
+  const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:#000b;z-index:60;overflow:auto;display:flex;justify-content:center';
+  ov.innerHTML=`<div style="background:#fff;width:100%;max-width:640px;min-height:100%;padding:12px">
+    <div class="row" style="align-items:center"><b style="flex:1">✂️ ปรับขอบ + ขนาดเอง</b><button class="btn sm" id="mmX">✖</button></div>
+    <div class="row" style="margin:6px 0"><span class="hint" style="flex:0 0 auto;margin:0">จากรูป:</span><select id="mmSrc">${list.map((x,i)=>`<option value="${i}" ${/รูปจริง 1/.test(x.tag)?'selected':''}>${esc(x.tag)}</option>`).join('')}</select></div>
+    <div class="hint">1) ลากขอบ/มุมกรอบสีส้ม เพื่อตัดส่วนที่ไม่ต้องการออก (ลากตรงกลางเพื่อย้ายกรอบ)</div>
+    <canvas id="mmA" style="width:100%;touch-action:none;background:#f3f4f6;border-radius:8px"></canvas>
+    <div class="hint" style="margin-top:8px">2) ปรับขนาด และลากรูปในช่องขาวเพื่อจัดตำแหน่ง</div>
+    <div style="display:flex;justify-content:center"><canvas id="mmB" width="1024" height="1024" style="width:min(100%,340px);aspect-ratio:1;touch-action:none;border:1px solid #e5e7eb;border-radius:8px"></canvas></div>
+    <div class="row" style="align-items:center;margin-top:6px"><span class="hint" style="flex:0 0 auto;margin:0">ขนาด</span><input type="range" id="mmS" min="25" max="100" value="86" style="flex:1"><label class="hint" style="flex:0 0 auto;margin:0"><input type="checkbox" id="mmSh" checked> เงา</label><button class="btn sm" id="mmC" style="flex:0 0 auto">จัดกลาง</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="mmCancel">ยกเลิก</button><button class="btn ok" id="mmOk">💾 ใช้เป็นพื้นขาว + กรอบเพจ + ป้ายขาย</button></div></div>`;
+  document.body.appendChild(ov);
+  const A=ov.querySelector('#mmA'),B=ov.querySelector('#mmB'),ax=A.getContext('2d'),bx=B.getContext('2d');
+  let im=null,r=null,off={x:0,y:0},drag=null;
+  const sc=()=>A.width/im.naturalWidth;
+  const load=async()=>{A.width=10;A.height=10;ax.fillText('กำลังโหลด...',2,8);
+    im=await loadImg(await dataUrl(list[+ov.querySelector('#mmSrc').value].id));
+    const W=Math.min(1200,im.naturalWidth);A.width=W;A.height=Math.round(im.naturalHeight*W/im.naturalWidth);
+    r={x0:0,y0:0,x1:im.naturalWidth,y1:im.naturalHeight};off={x:0,y:0};drawA();drawB()};
+  const drawA=()=>{const k=sc();ax.clearRect(0,0,A.width,A.height);ax.drawImage(im,0,0,A.width,A.height);
+    ax.fillStyle='rgba(0,0,0,.55)';const X0=r.x0*k,Y0=r.y0*k,X1=r.x1*k,Y1=r.y1*k;
+    ax.fillRect(0,0,A.width,Y0);ax.fillRect(0,Y1,A.width,A.height-Y1);ax.fillRect(0,Y0,X0,Y1-Y0);ax.fillRect(X1,Y0,A.width-X1,Y1-Y0);
+    ax.strokeStyle='#f97316';ax.lineWidth=Math.max(3,A.width/200);ax.strokeRect(X0,Y0,X1-X0,Y1-Y0);
+    const h=Math.max(10,A.width/45);ax.fillStyle='#f97316';[[X0,Y0],[X1,Y0],[X0,Y1],[X1,Y1],[(X0+X1)/2,Y0],[(X0+X1)/2,Y1],[X0,(Y0+Y1)/2],[X1,(Y0+Y1)/2]].forEach(([x,y])=>ax.fillRect(x-h/2,y-h/2,h,h))};
+  const crop=()=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(r.x1-r.x0));c.height=Math.max(1,Math.round(r.y1-r.y0));c.getContext('2d').drawImage(im,r.x0,r.y0,c.width,c.height,0,0,c.width,c.height);return c};
+  const box=()=>{const cw=r.x1-r.x0,ch=r.y1-r.y0,m=1024*(+ov.querySelector('#mmS').value)/100,s=Math.min(m/cw,m/ch);const w=cw*s,h=ch*s;return {x:512-w/2+off.x,y:512-h/2+off.y,w,h}};
+  const drawB=()=>{bx.fillStyle='#fff';bx.fillRect(0,0,1024,1024);const b=box();
+    if(ov.querySelector('#mmSh').checked){const g=bx.createRadialGradient(b.x+b.w/2,b.y+b.h,0,b.x+b.w/2,b.y+b.h,b.w*.55);g.addColorStop(0,'rgba(0,0,0,.22)');g.addColorStop(1,'rgba(0,0,0,0)');bx.save();bx.translate(b.x+b.w/2,b.y+b.h);bx.scale(1,.12);bx.translate(-(b.x+b.w/2),-(b.y+b.h));bx.fillStyle=g;bx.fillRect(b.x-b.w*.1,b.y+b.h-b.w*.6,b.w*1.2,b.w*1.2);bx.restore()}
+    bx.drawImage(im,r.x0,r.y0,r.x1-r.x0,r.y1-r.y0,b.x,b.y,b.w,b.h)};
+  const pos=(cv,e)=>{const q=cv.getBoundingClientRect();return {x:(e.clientX-q.left)*cv.width/q.width,y:(e.clientY-q.top)*cv.height/q.height}};
+  A.onpointerdown=e=>{if(!im)return;const p=pos(A,e),k=sc(),t=Math.max(18,A.width/25),X0=r.x0*k,Y0=r.y0*k,X1=r.x1*k,Y1=r.y1*k;
+    const L=Math.abs(p.x-X0)<t,Rr=Math.abs(p.x-X1)<t,T=Math.abs(p.y-Y0)<t,Bm=Math.abs(p.y-Y1)<t,inside=p.x>X0&&p.x<X1&&p.y>Y0&&p.y<Y1;
+    if(!(L||Rr||T||Bm||inside))return;drag={L,R:Rr,T,B:Bm,move:!(L||Rr||T||Bm),p,r0:{...r}};A.setPointerCapture(e.pointerId)};
+  A.onpointermove=e=>{if(!drag)return;const p=pos(A,e),k=sc(),dx=(p.x-drag.p.x)/k,dy=(p.y-drag.p.y)/k,o=drag.r0,W=im.naturalWidth,H=im.naturalHeight,mn=20;
+    if(drag.move){const w=o.x1-o.x0,h=o.y1-o.y0,x0=Math.min(Math.max(0,o.x0+dx),W-w),y0=Math.min(Math.max(0,o.y0+dy),H-h);r={x0,y0,x1:x0+w,y1:y0+h}}
+    else{if(drag.L)r.x0=Math.min(Math.max(0,o.x0+dx),r.x1-mn);if(drag.R)r.x1=Math.max(Math.min(W,o.x1+dx),r.x0+mn);if(drag.T)r.y0=Math.min(Math.max(0,o.y0+dy),r.y1-mn);if(drag.B)r.y1=Math.max(Math.min(H,o.y1+dy),r.y0+mn)}
+    drawA();drawB()};
+  A.onpointerup=A.onpointercancel=()=>drag=null;
+  let bd=null;
+  B.onpointerdown=e=>{bd={p:pos(B,e),o:{...off}};B.setPointerCapture(e.pointerId)};
+  B.onpointermove=e=>{if(!bd)return;const p=pos(B,e);off={x:bd.o.x+p.x-bd.p.x,y:bd.o.y+p.y-bd.p.y};drawB()};
+  B.onpointerup=B.onpointercancel=()=>bd=null;
+  ov.querySelector('#mmS').oninput=drawB;ov.querySelector('#mmSh').onchange=drawB;ov.querySelector('#mmC').onclick=()=>{off={x:0,y:0};drawB()};
+  ov.querySelector('#mmSrc').onchange=()=>load().catch(e=>toast(errMsg(e)));
+  const close=()=>ov.remove();ov.querySelector('#mmX').onclick=close;ov.querySelector('#mmCancel').onclick=close;
+  ov.querySelector('#mmOk').onclick=async()=>{const btn=ov.querySelector('#mmOk');btn.disabled=true;btn.innerHTML='<span class="spin"></span> กำลังบันทึก...';
+    try{drawB();const out=document.createElement('canvas');out.width=out.height=1024;out.getContext('2d').drawImage(B,0,0);
+      await saveKind('white',out);
+      const cc=crop();setProg('<span class="spin"></span> ทำกรอบเพจ...');await saveKind('frame',await drawFrame(cc,CUR.bannerObj,CUR.price));
+      if(BOOT.makeBanner&&CUR.bannerObj&&CUR.bannerObj.headline){setProg('<span class="spin"></span> ทำป้ายขาย...');await composeBanner(CUR.bannerObj,true,true)}
+      setProg('');close();toast('✅ บันทึกพื้นขาว + กรอบเพจ + ป้ายขายแล้ว',4000)}
+    catch(e){setProg('');toast(errMsg(e),5000);btn.disabled=false;btn.textContent='💾 ใช้เป็นพื้นขาว + กรอบเพจ + ป้ายขาย'}};
+  load().catch(e=>{toast(errMsg(e),5000);close()});
 }
 function makeWhiteCanvas(cut){
   const W=1024,cv=document.createElement('canvas');cv.width=cv.height=W;const c=cv.getContext('2d');
