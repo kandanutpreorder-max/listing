@@ -718,7 +718,7 @@ function renderDetail(){
       ${BOOT.whiteMode!=='OFF'?`<button class="btn sm" id="rgWhite">🔄 พื้นขาว</button>`:''}
       ${BOOT.sceneMode!=='OFF'?`<button class="btn sm" id="rgScene">🔄 จัดฉาก</button>`:''}
       <button class="btn sm" id="tgBanner">✏️ ป้ายขาย</button></div>
-    <div class="row" style="margin-top:8px"><span style="flex:0 0 auto" class="hint">รูปทรงตอนตัด:</span><select id="shapeSel"><option value="auto">อัตโนมัติ</option><option value="edge">ตามขอบสินค้า</option><option value="full">เต็มชิ้น (แผ่น กล่อง แพ็ก)</option></select></div>
+    <div class="row" style="margin-top:8px"><span style="flex:0 0 auto" class="hint">รูปทรงตอนตัด:</span><select id="shapeSel"><option value="auto">อัตโนมัติ</option><option value="edge">ตามขอบสินค้า</option><option value="full">เต็มชิ้น (แผ่น กล่อง แพ็ก)</option><option value="whole">ใช้ทั้งรูป (ไม่ตัดพื้นหลัง)</option></select></div>
     ${BOOT.sceneMode==='TEMPLATE'?`<div class="row" style="margin-top:8px"><span style="flex:0 0 auto" class="hint">ฉาก:</span><select id="sceneType">${sceneTypeList().map(n=>`<option ${n===c.scene_type?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
       ${hasSceneFiles()?'':'<div class="hint">ยังไม่มีรูปฉากในโฟลเดอร์ "ฉากพื้นหลัง" — ใช้ฉากพื้นฐานไปก่อน</div>'}`:''}
     <div id="bnBox" class="hidden">
@@ -829,7 +829,7 @@ function priceRefHtml(r,c){
         <button class="btn sm primary prSend" data-i="${i}">📤 ส่งไป ${A.name}</button>
         <button class="btn sm prGen" data-i="${i}">✨ สร้างเลย</button></div>
       <label class="slot" data-i="${i}"><input type="file" accept="image/*" hidden class="slotIn" data-i="${i}">${p.result_id&&(c.extraArr||[]).includes(p.result_id)?`<img src="${img(p.result_id,400)}"><span>แตะเพื่อเปลี่ยนรูป</span>`:'<b>📥 ใส่รูปที่ได้จาก ${A.name} ตรงนี้</b><span>แตะเลือกรูป · ลากรูปมาวาง · หรือกด Ctrl+V</span>'}</label>
-      <button class="btn sm slotPaste" data-i="${i}" style="margin-top:6px">📋 วางรูปที่คัดลอกจาก ${A.name}</button></div>`).join('')}
+      <button class="btn sm slotPaste" data-i="${i}" style="margin-top:6px">📋 วางรูปที่คัดลอกจาก ${A.name}</button>${p.result_id&&(c.extraArr||[]).includes(p.result_id)?` <button class="btn sm primary useBase" data-id="${p.result_id}" style="margin-top:6px">⭐ ใช้รูปนี้ทำพื้นขาว + กรอบเพจ + ป้ายขาย</button>`:''}</div>`).join('')}
     <div class="hint">📤 <b>มือถือ:</b> กดส่งไป ${A.name} → เลือกแอป ${A.name} ในหน้าแชร์ → รูป + prompt ไปพร้อมกัน กดส่งได้เลย<br>🖥️ <b>คอม:</b> ระบบคัดลอกรูปให้ → ในหน้า ${A.name} กด Ctrl+V วางรูป → กด 📋 คัดลอก แล้ว Ctrl+V วาง prompt<br>ได้รูปแล้ว บันทึกรูป แล้วกด 📤 อัปโหลดด้านล่าง<br>✨ สร้างเลย: ระบบทำให้อัตโนมัติ (ต้องเปิด Billing Gemini ประมาณ 1-2 บาท/รูป)</div>
     <label class="btn" style="margin-top:8px;width:100%"><input type="file" id="upExtra" accept="image/*" multiple hidden>📤 อัปโหลดรูปที่ทำเสร็จ</label>
   </div>`;
@@ -930,6 +930,7 @@ function bindDetail(){
   $$('.slot').forEach(sl=>{const i=+sl.dataset.i;sl.addEventListener('click',()=>ACTIVE_SLOT=i);
     sl.addEventListener('dragover',e=>{e.preventDefault();sl.classList.add('drag')});sl.addEventListener('dragleave',()=>sl.classList.remove('drag'));
     sl.addEventListener('drop',e=>{e.preventDefault();sl.classList.remove('drag');const f=[...(e.dataTransfer.files||[])].find(x=>/^image\//.test(x.type));if(f)addResult(f,i)})});
+  $$('.useBase').forEach(b=>b.onclick=()=>useAsBase(b.dataset.id,b));
   $$('.slotPaste').forEach(b=>b.onclick=async()=>{const i=+b.dataset.i;
     try{const items=await navigator.clipboard.read();for(const it of items){const t=it.types.find(x=>/^image\//.test(x));if(t){await addResult(await it.getType(t),i);return}}toast('ในคลิปบอร์ดยังไม่มีรูป — ที่ Gemini กดค้างที่รูปแล้วเลือก "คัดลอกรูปภาพ" ก่อน',5000)}
     catch(e){toast('เบราว์เซอร์นี้วางรูปจากคลิปบอร์ดไม่ได้ ให้แตะช่องด้านบนแล้วเลือกรูปจากเครื่องแทน',5000)}});
@@ -961,6 +962,17 @@ async function redo(kind,fid){
   const n=(CUR.photosArr||[]).length;
   if(kind==='white'&&n>1){const sel=$('#srcIdx');sel.value=String(((+sel.value||0)+1)%n);toast('ทำพื้นขาวใหม่จากรูปจริงใบที่ '+(+sel.value+1))}
   await regen(kind);
+}
+/* ใช้รูปสวยจาก Gemini/ChatGPT เป็นต้นฉบับ: ตัดพื้นหลังจากรูปนั้น (มีพื้นรอบสินค้า ตัดง่าย) แล้วทำพื้นขาว กรอบเพจ ป้ายขายใหม่ */
+async function useAsBase(fid,btn){
+  if(btn){btn.disabled=true;btn.innerHTML='<span class="spin"></span> กำลังทำ...'}
+  try{
+    const cut=await getCut(fid,null,'whole');
+    setProg('<span class="spin"></span> ทำพื้นขาว...');await saveKind('white',makeWhiteCanvas(cut));
+    setProg('<span class="spin"></span> ทำกรอบเพจ...');await saveKind('frame',await drawFrame(cut,CUR.bannerObj,CUR.price));
+    if(BOOT.makeBanner&&CUR.bannerObj&&CUR.bannerObj.headline){setProg('<span class="spin"></span> ทำป้ายขาย...');await composeBanner(CUR.bannerObj,true,true)}
+    setProg('');toast('✅ ทำพื้นขาว + กรอบเพจ + ป้ายขาย จากรูปนี้แล้ว',5000);
+  }catch(e){setProg('');toast(errMsg(e),5000);if(btn&&document.body.contains(btn)){btn.disabled=false;btn.textContent='⭐ ใช้รูปนี้ทำพื้นขาว + กรอบเพจ + ป้ายขาย'}}
 }
 async function regen(kind){
   const btn=$(kind==='white'?'#rgWhite':'#rgScene');
@@ -1059,7 +1071,7 @@ async function getCut(fid,model,shape){
   const u=URL.createObjectURL(blob);const mk=await loadImg(u);URL.revokeObjectURL(u);
   setProg('<span class="spin"></span> กำลังเก็บขอบให้เนียน...');await new Promise(r=>setTimeout(r,0));
   const ref=matteFull(im0,mk,Math.min(1,2000/M),shape),q=ref.whole?{pass:true,why:'',score:2}:alphaQuality(ref),cut=trimAlpha(ref);cut.q=q;cut.whole=ref.whole;
-  if(ref.whole)toast('สินค้าเต็มรูป ไม่มีพื้นหลังให้ตัด → ใช้รูปจริงทั้งรูปแทน (ถ่ายให้เห็นพื้นรอบสินค้าจะตัดได้สวยกว่า)',6000);
+  if(ref.whole&&shape!=='whole')toast('สินค้าเต็มรูป ไม่มีพื้นหลังให้ตัด → ใช้รูปจริงทั้งรูปแทน (ถ่ายให้เห็นพื้นรอบสินค้าจะตัดได้สวยกว่า)',6000);
   CUT[key]=cut;setProg('');return cut;
 }
 /* ตรวจรูปที่ตัดอัตโนมัติ (ฟรี): สินค้าน้อย/ลบพื้นไม่ออก/มีเศษหลายชิ้น/โดนตัดขอบ */
@@ -1145,7 +1157,7 @@ function matteFull(im0,mk,kf,shape){
   if(shape!=='edge'){
     let l=W,t=H,r=-1,b=-1;for(let y=0;y<H;y+=2)for(let i=0;i<W;i+=2)if(A[y*W+i]>.5){if(i<l)l=i;if(i>r)r=i;if(y<t)t=y;if(y>b)b=y}
     const m=.03,touch=(l<W*m)+(r>W*(1-m))+(t<H*m)+(b>H*(1-m)),area=r<0?0:(r-l)*(b-t)/(W*H);
-    if((touch>=3&&area>.55)||area>.88){A.fill(1);c.whole=true}
+    if(shape==='whole'||(touch>=3&&area>.55)||area>.88){A.fill(1);c.whole=true}
   }
   // ปรับความนุ่มขอบ: ตัดฝ้าจางๆ ออก แต่ยังเหลือขอบไล่ระดับ (ไม่หยักเป็นขั้นบันได)
   for(let i=0;i<N;i++){let t=(A[i]-.12)/(.88-.12);t=t<0?0:t>1?1:t;A[i]=t*t*(3-2*t)}
