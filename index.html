@@ -974,7 +974,7 @@ async function regen(kind){
       updateOrder(old,CUR['img_'+kind],kind);renderDetail();restore(keep);
     }else{
       const cut=await getCut((CUR.photosArr||[])[idx],null,shapeOf(CUR.id));
-      if(kind==='white')await saveKind('white',makeWhiteCanvas(cut));
+      if(kind==='white'){await saveKind('white',makeWhiteCanvas(cut));if(CUR.img_frame){setProg('<span class="spin"></span> ทำกรอบเพจใหม่ให้ตรงกัน...');await saveKind('frame',await drawFrame(cut,CUR.bannerObj,CUR.price))}}
       else{CUR.scene_type=stype;await saveKind('scene',await makeSceneCanvas(cut,stype))}
       setProg('');
     }
