@@ -1048,7 +1048,7 @@ async function getCut(fid,model,shape){
     else setProg('<span class="spin"></span> กำลังตัดพื้นหลัง...');}});
   if(model==='birefnet'){
     try{const mk=await birefMask(c0);setProg('<span class="spin"></span> กำลังเก็บขอบให้เนียน...');await new Promise(r=>setTimeout(r,0));
-      const ref=matteFull(im0,mk,Math.min(1,2000/M),shape),q=alphaQuality(ref),cut=trimAlpha(ref);cut.q=q;CUT[key]=cut;setProg('');return cut}
+      const ref=matteFull(im0,mk,Math.min(1,2000/M),shape),q=ref.whole?{pass:true,why:'',score:2}:alphaQuality(ref),cut=trimAlpha(ref);cut.q=q;cut.whole=ref.whole;CUT[key]=cut;setProg('');return cut}
     catch(e){console.warn(e);BIREF_FAIL=true;toast('BiRefNet ใช้ไม่ได้ในเครื่องนี้ → สลับเป็นตัวตัดมาตรฐาน',4000);return getCut(fid,BOOT.cutModel||'isnet_fp16',shape)}
   }
   let blob;
@@ -1058,7 +1058,8 @@ async function getCut(fid,model,shape){
   catch(e){if(BG_DEVICE!=='gpu')throw e;BG_DEVICE='cpu';blob=await go('cpu')}
   const u=URL.createObjectURL(blob);const mk=await loadImg(u);URL.revokeObjectURL(u);
   setProg('<span class="spin"></span> กำลังเก็บขอบให้เนียน...');await new Promise(r=>setTimeout(r,0));
-  const ref=matteFull(im0,mk,Math.min(1,2000/M),shape),q=alphaQuality(ref),cut=trimAlpha(ref);cut.q=q;
+  const ref=matteFull(im0,mk,Math.min(1,2000/M),shape),q=ref.whole?{pass:true,why:'',score:2}:alphaQuality(ref),cut=trimAlpha(ref);cut.q=q;cut.whole=ref.whole;
+  if(ref.whole)toast('สินค้าเต็มรูป ไม่มีพื้นหลังให้ตัด → ใช้รูปจริงทั้งรูปแทน (ถ่ายให้เห็นพื้นรอบสินค้าจะตัดได้สวยกว่า)',6000);
   CUT[key]=cut;setProg('');return cut;
 }
 /* ตรวจรูปที่ตัดอัตโนมัติ (ฟรี): สินค้าน้อย/ลบพื้นไม่ออก/มีเศษหลายชิ้น/โดนตัดขอบ */
@@ -1139,6 +1140,12 @@ function matteFull(im0,mk,kf,shape){
       const hd=hx.getImageData(0,0,W,H).data;for(let i=0;i<N;i++){const v=hd[i*4+3]/255;if(v>A[i])A[i]=v}
       c.full=true;
     }
+  }
+  // สินค้าเต็มเฟรม (ถ่ายใกล้จนขอบสินค้าชนขอบรูป เช่น แผ่น/กล่องใหญ่) → ไม่มีพื้นหลังให้ตัด ใช้ทั้งรูปจริงวางบนพื้นขาวแทน
+  if(shape!=='edge'){
+    let l=W,t=H,r=-1,b=-1;for(let y=0;y<H;y+=2)for(let i=0;i<W;i+=2)if(A[y*W+i]>.5){if(i<l)l=i;if(i>r)r=i;if(y<t)t=y;if(y>b)b=y}
+    const m=.03,touch=(l<W*m)+(r>W*(1-m))+(t<H*m)+(b>H*(1-m)),area=r<0?0:(r-l)*(b-t)/(W*H);
+    if((touch>=3&&area>.55)||area>.88){A.fill(1);c.whole=true}
   }
   // ปรับความนุ่มขอบ: ตัดฝ้าจางๆ ออก แต่ยังเหลือขอบไล่ระดับ (ไม่หยักเป็นขั้นบันได)
   for(let i=0;i<N;i++){let t=(A[i]-.12)/(.88-.12);t=t<0?0:t>1?1:t;A[i]=t*t*(3-2*t)}
