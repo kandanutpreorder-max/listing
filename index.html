@@ -865,7 +865,7 @@ async function sendToGemini(i){
   const prompt=$(`.pr[data-i="${i}"]`).value;
   const fid=(CUR.photosArr||[])[+(($('#srcIdx')||{}).value||0)]||(CUR.photosArr||[])[0];
   const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  const A=aiSite(),win=mobile?null:window.open(A.url,'_blank');   // เปิดก่อน กันโดนบล็อกป๊อปอัป
+  const A=aiSite(),openUrl=A.k==='chatgpt'?A.url+'?q='+encodeURIComponent(prompt):A.url,win=mobile?null:window.open(openUrl,'_blank');   // ChatGPT: ใส่ prompt ให้ในช่องพิมพ์เลย   // เปิดก่อน กันโดนบล็อกป๊อปอัป
   try{await navigator.clipboard.writeText(prompt)}catch(e){}
   try{
     toast('กำลังเตรียมรูป...');
@@ -882,6 +882,7 @@ async function sendToGemini(i){
     const im=await loadImg(du),cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.getContext('2d').drawImage(im,0,0);
     const png=await new Promise(r=>cv.toBlob(r,'image/png'));
     await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+    if(A.k==='chatgpt'){toast('✅ ใส่ prompt ให้แล้ว + รูปอยู่ในคลิปบอร์ด → ที่หน้า ChatGPT คลิกช่องพิมพ์ กด Ctrl+V แล้วกด Enter ได้เลย',9000)}else
     toast('✅ คัดลอกรูปแล้ว → ที่หน้า '+A.name+' กด Ctrl+V วางรูป แล้วกลับมากด 📋 คัดลอก prompt ไปวางต่อ',8000);
   }catch(e){
     if(!mobile){const a=document.createElement('a');a.href=await dataUrl(fid);a.download=CUR.id+'.jpg';a.click();
