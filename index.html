@@ -677,16 +677,19 @@ function renderSelBar(){
     <button class="btn sm primary" id="sQueue" ${n?'':'disabled'}>🤖 เข้าคิวแก้รูป</button>
     <button class="btn sm" id="sUnq" ${n?'':'disabled'}>เอาออกจากคิว</button>
     <button class="btn sm ok" id="sSend" ${n?'':'disabled'}>📤 ส่งไป ${aiSite().name} ทีละชิ้น</button>
-    <button class="btn sm ok" id="sAll1" ${n?'':'disabled'}>🗂 ส่งรวมทีเดียว (สูงสุด 10)</button>`;
+    <button class="btn sm ok" id="sAllScene" ${n?'':'disabled'}>🗂 ส่งรวม: ทำฉากพื้นหลัง</button>
+    <button class="btn sm ok" id="sAll1" ${n?'':'disabled'}>🗂 ส่งรวม: พื้นขาว</button>`;
   $('#sAll').onclick=()=>{vis.forEach(id=>SEL.add(id));renderList()};
   $('#sQueue').onclick=async()=>{try{LIST=await run('setAiQueue',[...SEL],true);toast('เข้าคิวแก้รูปแล้ว '+n+' ชิ้น — ดูได้ที่ปุ่ม 🤖 คิวแก้รูป',4000);SEL=new Set();renderList()}catch(e){toast(errMsg(e),4000)}};
   $('#sUnq').onclick=async()=>{try{LIST=await run('setAiQueue',[...SEL],false);toast('เอาออกจากคิวแล้ว');SEL=new Set();renderList()}catch(e){toast(errMsg(e),4000)}};
-  $('#sAll1').onclick=async()=>{const ids=[...SEL].slice(0,10);if(SEL.size>10)toast('ส่งรวมได้ครั้งละ 10 ชิ้น — ส่ง 10 ชิ้นแรกก่อน',4000);
-    SEL=null;$('#btnSel').textContent='☑️ เลือก';renderList();await sendCombined(ids)};
+  const comb=mode=>async()=>{const ids=[...SEL].slice(0,10);if(SEL.size>10)toast('ส่งรวมได้ครั้งละ 10 ชิ้น — ส่ง 10 ชิ้นแรกก่อน',4000);
+    SEL=null;$('#btnSel').textContent='☑️ เลือก';renderList();await sendCombined(ids,mode)};
+  $('#sAll1').onclick=comb('white');$('#sAllScene').onclick=comb('scene');
   $('#sSend').onclick=()=>{BATCH={ids:[...SEL],i:0};SEL=null;$('#btnSel').textContent='☑️ เลือก';renderList();renderBatch()};
 }
 /* ส่งรวม: ดาวน์โหลดรูปจริงทุกชิ้นเป็นไฟล์ 1.jpg 2.jpg ... แล้วเปิด AI พร้อม prompt รวม → ลากไฟล์ทั้งหมดใส่ทีเดียว */
-async function sendCombined(ids){
+async function sendCombined(ids,mode){
+  mode=mode||'white';
   const A=aiSite(),bar=$('#batchBar');bar.classList.remove('hidden');bar.innerHTML='<span class="spin"></span> กำลังเตรียมรูป...';
   const ps=[];for(const id of ids){try{const p=await run('getProduct',id);if((p.photosArr||[])[0])ps.push(p)}catch(e){}}
   if(!ps.length){bar.classList.add('hidden');return toast('ไม่มีรูปจริงในรายการที่เลือก')}
@@ -698,12 +701,15 @@ async function sendCombined(ids){
 ${ps.map((p,k)=>`${k+1}. ${nm(p)}`).join('\n')}
 
 งาน: ทำรูปใหม่ "แยกทีละสินค้า" เรียงตามเลข เริ่มจากเลข 1 แล้ว 2, 3 ... จนครบ
-- พื้นหลังสีขาวล้วน สำหรับขายออนไลน์ ภาพจัตุรัส 1:1
+${mode==='scene'?`- วางสินค้าในฉาก/พื้นหลังที่เข้ากับการใช้งานจริงของสินค้านั้น ดูน่าซื้อ น่าสนใจ แบบภาพโฆษณาสินค้ามืออาชีพ แสงธรรมชาติ ภาพจัตุรัส 1:1
+- ของตกแต่งในฉากให้น้อยและเรียบ (ลูกค้าต้องไม่เข้าใจผิดว่าได้ของอื่นแถม) ให้สินค้าเป็นจุดเด่นตรงกลาง
+- สินค้าต้องเหมือนรูปจริงทุกอย่าง: รูปทรง สี ตัวหนังสือ ฉลาก โลโก้ ขนาดสัดส่วน ห้ามเปลี่ยน`:`- พื้นหลังสีขาวล้วน สำหรับขายออนไลน์ ภาพจัตุรัส 1:1
 - สินค้าต้องเหมือนรูปจริงทุกอย่าง: รูปทรง สี ตัวหนังสือ ฉลาก โลโก้ ห้ามเปลี่ยน
-- เห็นสินค้าทั้งชิ้น มีเงานุ่มๆ ด้านล่าง
+- เห็นสินค้าทั้งชิ้น มีเงานุ่มๆ ด้านล่าง`}
 - ลบป้ายตัวเลขสีแดงออก ห้ามมีป้ายเลขในรูปที่ทำ
 - ก่อนแต่ละรูป ให้พิมพ์บอกเลขและชื่อสินค้าของรูปนั้น
-ถ้าทำไม่ครบในครั้งเดียว ฉันจะพิมพ์ "ต่อ" ให้ทำเลขถัดไป`;
+ถ้าทำไม่ครบในครั้งเดียว ฉันจะพิมพ์ "ต่อ" ให้ทำเลขถัดไป
+(ฉันจะดาวน์โหลดรูปที่ได้เรียงตามเลข 1, 2, 3 ...)`;
   try{await navigator.clipboard.writeText(prompt)}catch(e){}   // คัดลอกไว้ด้วย เผื่อช่องพิมพ์ว่าง → Ctrl+V
   const win=window.open(A.k==='chatgpt'?A.url+'?q='+encodeURIComponent(prompt):A.url,'_blank');
   // ดาวน์โหลดรูปพร้อม "ป้ายเลข" ติดบนรูป → ลากใส่ลำดับไหนก็ได้ AI ดูเลขบนป้ายเอง
@@ -716,12 +722,45 @@ ${ps.map((p,k)=>`${k+1}. ${nm(p)}`).join('\n')}
   }
   toast(`⬇️ ดาวน์โหลดรูปพร้อมป้ายเลข 1-${ps.length} แล้ว → ลากไฟล์ทั้งหมดใส่ ${A.name} (ลำดับไหนก็ได้)`+(A.k==='chatgpt'?' — prompt อยู่ในช่องพิมพ์แล้ว (ถ้าว่างกด Ctrl+V) แล้วกด Enter':' แล้วกด Ctrl+V วาง prompt กด Enter')+' · Chrome ถามให้กด "อนุญาตดาวน์โหลดหลายไฟล์"',14000);
   if(!win)toast('เบราว์เซอร์บล็อกการเปิดแท็บ — อนุญาตป๊อปอัปให้เว็บนี้',6000);
-  BATCH={ids:ps.map(p=>p.id),i:0,combined:true};renderBatch();
+  BATCH={ids:ps.map(p=>p.id),i:0,combined:true,mode,ps};renderBatch();
+}
+/* จับคู่ไฟล์ผลลัพธ์กับสินค้า (เรียงตามเวลาดาวน์โหลด) → แก้คู่ได้ก่อนยืนยัน → ใส่ทุกชิ้นทีเดียว */
+function openMapper(files){
+  const ps=BATCH.ps,urls=files.map(f=>URL.createObjectURL(f)),map=ps.map((p,k)=>k<files.length?k:-1);
+  const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:#0008;z-index:50;display:flex;align-items:flex-end;justify-content:center';
+  const draw=()=>{ov.innerHTML=`<div style="background:#fff;width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px">
+    <b>ตรวจการจับคู่ (${files.length} ไฟล์ → ${ps.length} สินค้า)</b><div class="hint">ซ้าย = รูปจริง · ขวา = รูปจาก AI — ถ้าไม่ตรง เปลี่ยนเลขไฟล์ในช่องเลือก</div>
+    ${ps.map((p,k)=>`<div style="display:flex;gap:8px;align-items:center;border-bottom:1px solid #eee;padding:8px 0">
+      <b style="flex:0 0 22px">${k+1}</b><img class="mpo" data-k="${k}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;background:#f3f4f6">
+      <div style="flex:1;min-width:0;font-size:13px">${esc(String(p.name||p.id).slice(0,60))}<br><select class="mps" data-k="${k}"><option value="-1">— ไม่ใส่ —</option>${files.map((f,j)=>`<option value="${j}" ${map[k]===j?'selected':''}>ไฟล์ ${j+1}</option>`).join('')}</select></div>
+      ${map[k]>=0?`<img src="${urls[map[k]]}" style="width:96px;height:96px;object-fit:cover;border-radius:8px">`:'<div style="width:96px;height:96px;border-radius:8px;background:#f3f4f6"></div>'}</div>`).join('')}
+    <div class="row" style="margin-top:10px"><button class="btn" id="mpCancel">ยกเลิก</button><button class="btn ok" id="mpOk">✅ ใส่รูปทั้งหมด (${BATCH.mode==='scene'?'เป็นรูปฉาก':'ทำพื้นขาว+กรอบ+ป้าย'})</button></div></div>`;
+    ov.querySelectorAll('.mpo').forEach(im=>{const f=(ps[+im.dataset.k].photosArr||[])[0];if(f)dataUrl(f).then(u=>im.src=u).catch(()=>{})});
+    ov.querySelectorAll('.mps').forEach(sl=>sl.onchange=()=>{map[+sl.dataset.k]=+sl.value;draw()});
+    ov.querySelector('#mpCancel').onclick=()=>{ov.remove();urls.forEach(u=>URL.revokeObjectURL(u))};
+    ov.querySelector('#mpOk').onclick=async()=>{const btn=ov.querySelector('#mpOk');btn.disabled=true;let done=0;
+      for(let k=0;k<ps.length;k++){if(map[k]<0)continue;btn.innerHTML=`<span class="spin"></span> ใส่รูป ${k+1}/${ps.length}...`;
+        try{const du=await resize(files[map[k]],1600,.9),id=ps[k].id;
+          if(BATCH.mode==='scene'){await run('saveImage',id,'scene',du,null)}
+          else{const before=new Set(ps[k].extraArr||[]);CUR=await run('saveImage',id,'extra',du,null);ORDER=String(CUR.img_order||'').split(',').filter(Boolean);
+            const nid=(CUR.extraArr||[]).find(x=>!before.has(x));if(nid)await useAsBase(nid)}
+          if(ps[k].ai_queue)run('setAiQueue',[id],false).catch(()=>{});done++;
+        }catch(e){toast(ps[k].id+': '+errMsg(e),5000)}}
+      ov.remove();urls.forEach(u=>URL.revokeObjectURL(u));toast(`✅ ใส่รูปแล้ว ${done} ชิ้น`,5000);BATCH=null;renderBatch();loadList()};
+  };
+  draw();document.body.appendChild(ov);
 }
 async function renderBatch(){
   const b=$('#batchBar');if(!BATCH){b.classList.add('hidden');return}
   const id=BATCH.ids[BATCH.i],A=aiSite();
   if(!id){b.classList.add('hidden');toast('✅ ครบทุกชิ้นแล้ว',4000);BATCH=null;loadList();return}
+  if(BATCH.combined){b.classList.remove('hidden');
+    b.innerHTML=`<div style="flex:1 1 100%"><b>ส่งรวม ${BATCH.ids.length} ชิ้น (${BATCH.mode==='scene'?'ทำฉากพื้นหลัง':'พื้นขาว'})</b></div>
+      <label class="btn sm ok" style="flex:2 1 auto">📂 เลือกไฟล์รูปที่ได้ทั้งหมด<input type="file" id="bFiles" accept="image/*" multiple hidden></label><button class="btn sm" id="bStop">ปิด</button>
+      <div class="hint" style="flex:1 1 100%;color:#fed7aa;margin:0">ที่ ${A.name}: ดาวน์โหลดรูปที่ได้ <b>ตามลำดับเลข 1, 2, 3…</b> → กดปุ่มนี้ เลือกไฟล์ทั้งหมดในโฟลเดอร์ดาวน์โหลด → ระบบจับคู่ตามลำดับให้ ตรวจแล้วกดยืนยัน</div>`;
+    $('#bStop').onclick=()=>{BATCH=null;renderBatch();loadList()};
+    $('#bFiles').onchange=e=>{const fs=[...e.target.files].sort((a,b)=>a.lastModified-b.lastModified||a.name.localeCompare(b.name,undefined,{numeric:true}));e.target.value='';if(fs.length)openMapper(fs)};
+    return}
   b.classList.remove('hidden');b.innerHTML=`<span class="spin"></span> กำลังโหลด ${esc(id)}...`;
   let p;try{p=BATCH.p&&BATCH.p.id===id?BATCH.p:await run('getProduct',id)}catch(e){toast(errMsg(e));BATCH.i++;return renderBatch()}
   BATCH.p=p;const f=(p.photosArr||[])[0];if(f)dataUrl(f).catch(()=>{});
