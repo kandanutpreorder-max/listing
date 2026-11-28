@@ -676,11 +676,30 @@ function renderSelBar(){
   b.innerHTML=`<b style="flex:0 0 auto">เลือก ${n}</b><button class="btn sm" id="sAll">เลือกทั้งหน้า</button>
     <button class="btn sm primary" id="sQueue" ${n?'':'disabled'}>🤖 เข้าคิวแก้รูป</button>
     <button class="btn sm" id="sUnq" ${n?'':'disabled'}>เอาออกจากคิว</button>
-    <button class="btn sm ok" id="sSend" ${n?'':'disabled'}>📤 ส่งไป ${aiSite().name} ต่อเนื่อง</button>`;
+    <button class="btn sm ok" id="sSend" ${n?'':'disabled'}>📤 ส่งไป ${aiSite().name} ทีละชิ้น</button>
+    <button class="btn sm ok" id="sAll1" ${n?'':'disabled'}>🗂 ส่งรวมทีเดียว (สูงสุด 10)</button>`;
   $('#sAll').onclick=()=>{vis.forEach(id=>SEL.add(id));renderList()};
   $('#sQueue').onclick=async()=>{try{LIST=await run('setAiQueue',[...SEL],true);toast('เข้าคิวแก้รูปแล้ว '+n+' ชิ้น — ดูได้ที่ปุ่ม 🤖 คิวแก้รูป',4000);SEL=new Set();renderList()}catch(e){toast(errMsg(e),4000)}};
   $('#sUnq').onclick=async()=>{try{LIST=await run('setAiQueue',[...SEL],false);toast('เอาออกจากคิวแล้ว');SEL=new Set();renderList()}catch(e){toast(errMsg(e),4000)}};
+  $('#sAll1').onclick=async()=>{const ids=[...SEL].slice(0,10);if(SEL.size>10)toast('ส่งรวมได้ครั้งละ 10 ชิ้น — ส่ง 10 ชิ้นแรกก่อน',4000);
+    SEL=null;$('#btnSel').textContent='☑️ เลือก';renderList();await sendCombined(ids)};
   $('#sSend').onclick=()=>{BATCH={ids:[...SEL],i:0};SEL=null;$('#btnSel').textContent='☑️ เลือก';renderList();renderBatch()};
+}
+/* ส่งรวม: ดาวน์โหลดรูปจริงทุกชิ้นเป็นไฟล์ 1.jpg 2.jpg ... แล้วเปิด AI พร้อม prompt รวม → ลากไฟล์ทั้งหมดใส่ทีเดียว */
+async function sendCombined(ids){
+  const A=aiSite(),bar=$('#batchBar');bar.classList.remove('hidden');bar.innerHTML='<span class="spin"></span> กำลังเตรียมรูป...';
+  const ps=[];for(const id of ids){try{const p=await run('getProduct',id);if((p.photosArr||[])[0])ps.push(p)}catch(e){}}
+  if(!ps.length){bar.classList.add('hidden');return toast('ไม่มีรูปจริงในรายการที่เลือก')}
+  const prompt=`I attached ${ps.length} product photos, numbered in order (1.jpg = product 1, 2.jpg = product 2, ...). Each photo is a DIFFERENT product - never mix details between them.
+For EACH photo, create a separate clean e-commerce product image of that exact product on a pure white background. Keep every product exactly the same as its photo: same shape, colors, and all printed text, labels and logos unchanged. Show the whole product, soft natural shadow, square 1:1.
+Make one image per product, in order, starting with product 1. Label each result with its number.
+`+ps.map((p,k)=>`${k+1}. ${p.name||p.title_shopee||p.id}`).join('\n');
+  const win=window.open(A.k==='chatgpt'?A.url+'?q='+encodeURIComponent(prompt):A.url,'_blank');
+  if(A.k!=='chatgpt')PENDING_PROMPT=prompt;
+  for(let k=0;k<ps.length;k++){const a=document.createElement('a');a.href=await dataUrl(ps[k].photosArr[0]);a.download=(k+1)+'.jpg';a.click();await new Promise(r=>setTimeout(r,350))}
+  toast(`⬇️ ดาวน์โหลดรูป 1-${ps.length}.jpg แล้ว → เปิดโฟลเดอร์ดาวน์โหลด เลือกทั้งหมดแล้วลากใส่ ${A.name}`+(A.k==='chatgpt'?' (prompt ใส่ให้แล้ว) กด Enter':' แล้วกลับมาที่แอป ระบบจะคัดลอก prompt ให้')+' — ถ้า Chrome ถามให้กด "อนุญาตดาวน์โหลดหลายไฟล์"',12000);
+  if(!win)toast('เบราว์เซอร์บล็อกการเปิดแท็บ — อนุญาตป๊อปอัปให้เว็บนี้',6000);
+  BATCH={ids:ps.map(p=>p.id),i:0,combined:true};renderBatch();
 }
 async function renderBatch(){
   const b=$('#batchBar');if(!BATCH){b.classList.add('hidden');return}
@@ -691,11 +710,11 @@ async function renderBatch(){
   BATCH.p=p;const f=(p.photosArr||[])[0];if(f)dataUrl(f).catch(()=>{});
   const scene=(p.prompts||[])[0]&&p.prompts[0].prompt_en;
   b.innerHTML=`<div style="flex:1 1 100%"><b>${BATCH.i+1}/${BATCH.ids.length}</b> ${esc(p.name||p.title_shopee||id)}</div>
-    <button class="btn sm" id="bWhite">📤 พื้นขาว</button>${scene?'<button class="btn sm" id="bScene">📤 ฉากเข้ากับสินค้า</button>':''}
+    ${BATCH.combined?'<span class="hint" style="color:#fed7aa;margin:0">ส่งรวมแล้ว — ได้รูปชิ้นนี้แล้ววางทีละชิ้น ↓</span>':`<button class="btn sm" id="bWhite">📤 พื้นขาว</button>${scene?'<button class="btn sm" id="bScene">📤 ฉากเข้ากับสินค้า</button>':''}`}
     <button class="btn sm ok" id="bPaste">📥 วางรูปที่ได้</button><button class="btn sm" id="bNext">ข้าม ▶</button><button class="btn sm" id="bStop">ปิด</button>
     <div class="hint" style="flex:1 1 100%;color:#fed7aa;margin:0">กด 📤 → ที่ ${A.name} คลิกช่องพิมพ์ Ctrl+V แล้ว Enter → ได้รูปแล้วคลิกขวาคัดลอกรูป → กลับมากด 📥 (ระบบทำพื้นขาว+กรอบ+ป้ายให้)</div>`;
   const send=async pr=>{if(!f)return toast('สินค้านี้ไม่มีรูปจริง');await sendPhoto(f,pr)};
-  $('#bWhite').onclick=()=>send(WHITE_PROMPT);if($('#bScene'))$('#bScene').onclick=()=>send(scene);
+  if($('#bWhite'))$('#bWhite').onclick=()=>send(WHITE_PROMPT);if($('#bScene'))$('#bScene').onclick=()=>send(scene);
   $('#bNext').onclick=()=>{BATCH.i++;renderBatch()};$('#bStop').onclick=()=>{BATCH=null;renderBatch();loadList()};
   $('#bPaste').onclick=async()=>{const btn=$('#bPaste');btn.disabled=true;btn.innerHTML='<span class="spin"></span>';
     try{const items=await navigator.clipboard.read();let blob=null;for(const it of items){const t=it.types.find(x=>/^image\//.test(x));if(t){blob=await it.getType(t);break}}
