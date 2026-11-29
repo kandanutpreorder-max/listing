@@ -101,6 +101,11 @@ canvas#bn{width:100%;border-radius:12px;background:#fff;display:block;margin-top
 @keyframes s{to{transform:rotate(360deg)}}
 .exbtn{width:100%;margin-bottom:8px;padding:16px;font-size:17px;justify-content:space-between}
 a{color:var(--brand)}a.btn{text-decoration:none}
+details.sec>summary{cursor:pointer;list-style:none;color:var(--ink);margin:0;padding:2px 0}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::before{content:'▸ ';color:var(--brand)}details.sec[open]>summary::before{content:'▾ '}
+details.sec[open]>summary{margin-bottom:8px}
+.mk{display:flex;flex-wrap:wrap;gap:4px}.mkc{background:#ecfdf5;color:#065f46;border-radius:99px;padding:2px 9px;font-size:13px}
 </style>
 </head>
 <body>
@@ -188,7 +193,7 @@ a{color:var(--brand)}a.btn{text-decoration:none}
   <div class="card">
     <div class="chips" id="aiPick" style="margin-bottom:8px"></div>
     <div class="chips" id="filters"></div>
-    <div id="lDate" style="margin-top:8px"></div>
+
     <input type="text" id="q" placeholder="🔍 ค้นหา ID / ชื่อสินค้า" style="margin-top:10px">
     <div class="row" style="margin-top:10px">
       <button class="btn primary" id="btnRunAll">🤖 ให้ AI ทำที่ค้าง</button>
@@ -197,8 +202,11 @@ a{color:var(--brand)}a.btn{text-decoration:none}
     </div>
     <div class="hint" id="runInfo"></div>
     <button class="btn" id="btnLive" style="width:100%;margin-top:10px;background:#dc2626;color:#fff">🔴 โหมดไลฟ์: โชว์สินค้า + ราคาตลาด (เรียงตามรายการด้านล่าง)</button>
+    <details class="sec" data-sec="listtools" style="margin-top:10px"><summary>📅 เลือกวันที่ · เครื่องมือเพิ่มเติม</summary>
+    <div id="lDate" style="margin-top:8px"></div>
     <button class="btn" id="btnReimg" style="width:100%;margin-top:10px">♻️ ทำรูปใหม่ด้วยสไตล์ล่าสุด (รายการรอตรวจ)</button>
     <button class="btn" id="btnNight" style="width:100%;margin-top:10px;background:#1e1b4b;color:#fff">🌙 โหมดทำงานทั้งคืน (ข้อความ + รูป อัตโนมัติ)</button>
+    </details>
   </div>
   <div id="list"></div>
 </section>
@@ -364,13 +372,15 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const IN_GAS=typeof google!=='undefined'&&google.script&&google.script.run;
 const API={url:'',pin:''};
 async function run(fn,...a){
-  if(IN_GAS)return new Promise((ok,ng)=>google.script.run.withSuccessHandler(ok).withFailureHandler(ng)[fn](...a));
+  if(IN_GAS)return new Promise((ok,ng)=>google.script.run.withSuccessHandler(d=>{if(typeof pcPut==='function'&&d&&d.photosArr)pcPut(d);ok(d)}).withFailureHandler(ng)[fn](...a));
   if(!API.url)throw new Error('ยังไม่ได้เชื่อมต่อระบบ (กด ⚙️)');
   let r;
   try{r=await fetch(API.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a,pin:API.pin}),redirect:'follow'})}
   catch(e){throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจอินเทอร์เน็ต/ลิงก์เว็บแอป')}
   let j;try{j=await r.json()}catch(e){throw new Error('เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ (ตรวจว่า Deploy เป็น "ทุกคน" และใช้ลิงก์ /exec)')}
-  if(!j.ok)throw new Error(j.error);return j.data;
+  if(!j.ok)throw new Error(j.error);
+  if(typeof pcPut==='function'&&j.data&&j.data.photosArr)pcPut(j.data);
+  return j.data;
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -644,6 +654,7 @@ function renderQueue(){
 }
 
 /* =================== หน้ารายการ =================== */
+const noPrice=p=>['รอตรวจ','อนุมัติแล้ว'].includes(p.status)&&!String(p.price||'').trim();
 let LIST=[]; let FILTER='ทั้งหมด'; const STS=['ทั้งหมด','รอ AI','AI กำลังทำ','รอตรวจ','อนุมัติแล้ว','ส่งออกแล้ว','ผิดพลาด'];
 const AI_SITES={gemini:{name:'Gemini',url:'https://gemini.google.com/app'},chatgpt:{name:'ChatGPT',url:'https://chatgpt.com/'}};
 function aiSite(){let k='gemini';try{k=localStorage.getItem('aiSite')||'gemini'}catch(e){}if(!AI_SITES[k])k='gemini';return Object.assign({k},AI_SITES[k])}
@@ -654,7 +665,7 @@ async function loadList(){
 }
 function renderList(){
   const c={};LIST.forEach(p=>c[p.status]=(c[p.status]||0)+1);
-  const cutFail=p=>/ตัดพื้นหลังไม่ผ่าน/.test(String(p.error||'')),nFail=LIST.filter(cutFail).length,nQ=LIST.filter(p=>p.q).length;
+  const cutFail=p=>/ตัดพื้นหลังไม่ผ่าน/.test(String(p.error||'')),nFail=LIST.filter(cutFail).length,nQ=LIST.filter(p=>p.q).length,nNP=LIST.filter(noPrice).length;
   const A=aiSite();$('#aiPick').innerHTML='<span class="hint" style="margin:0 4px 0 0;align-self:center">🎨 ทำรูปด้วย:</span>'+Object.entries(AI_SITES).map(([k,v])=>`<button class="chip ${k===A.k?'on':''}" data-k="${k}">${k===A.k?'✅ ':''}${v.name}</button>`).join('');
   $$('#aiPick .chip').forEach(b=>b.onclick=()=>{try{localStorage.setItem('aiSite',b.dataset.k)}catch(e){}renderList();toast('ทำรูปด้วย '+aiSite().name)});
   const fin=LIST.filter(p=>/^รอทำกรอบ/.test(p.q||''));
@@ -662,18 +673,22 @@ function renderList(){
     bt.onclick=async()=>{bt.disabled=true;let k=0;for(const it of fin){bt.innerHTML=`<span class="spin"></span> ${++k}/${fin.length}`;
       try{CUR=await run('getProduct',it.id);ORDER=String(CUR.img_order||'').split(',').filter(Boolean);if(CUR.img_white)await useAsBase(CUR.img_white);await run('setAiQueue',[it.id],false)}catch(e){toast(it.id+': '+errMsg(e),5000)}}
       toast('✅ ทำกรอบเพจ + ป้ายขายจากรูป AI ครบแล้ว',4000);loadList()}}
-  $('#filters').innerHTML=STS.map(s=>`<button class="chip ${s===FILTER?'on':''}" data-s="${s}">${s} ${s==='ทั้งหมด'?LIST.length:(c[s]||0)}</button>`).join('')+(nFail?`<button class="chip ${FILTER==='CUTFAIL'?'on':''}" data-s="CUTFAIL">⚠️ ตัดพื้นไม่ผ่าน ${nFail}</button>`:'')+(nQ?`<button class="chip ${FILTER==='AIQ'?'on':''}" data-s="AIQ">🤖 คิวแก้รูป ${nQ}</button>`:'');
+  $('#filters').innerHTML=STS.map(s=>`<button class="chip ${s===FILTER?'on':''}" data-s="${s}">${s} ${s==='ทั้งหมด'?LIST.length:(c[s]||0)}</button>`).join('')+(nFail?`<button class="chip ${FILTER==='CUTFAIL'?'on':''}" data-s="CUTFAIL">⚠️ ตัดพื้นไม่ผ่าน ${nFail}</button>`:'')+(nQ?`<button class="chip ${FILTER==='AIQ'?'on':''}" data-s="AIQ">🤖 คิวแก้รูป ${nQ}</button>`:'')+(nNP?`<button class="chip ${FILTER==='NOPRICE'?'on':''}" data-s="NOPRICE">💰 ยังไม่ใส่ราคา ${nNP}</button>`:'');
   $$('#filters .chip').forEach(b=>b.onclick=()=>{FILTER=b.dataset.s;renderList()});
   const q=$('#q').value.trim().toLowerCase();
   if(!DFS.l)dfInit('l',renderList);
-  const rows=LIST.filter(p=>dfOk('l',p.created)&&(FILTER==='ทั้งหมด'||(FILTER==='CUTFAIL'?cutFail(p):FILTER==='AIQ'?!!p.q:p.status===FILTER))&&(!q||(p.id+' '+(p.name||'')+' '+(p.title||'')).toLowerCase().includes(q)));
+  const rows=LIST.filter(p=>dfOk('l',p.created)&&(FILTER==='ทั้งหมด'||(FILTER==='CUTFAIL'?cutFail(p):FILTER==='AIQ'?!!p.q:FILTER==='NOPRICE'?noPrice(p):p.status===FILTER))&&(!q||(p.id+' '+(p.name||'')+' '+(p.title||'')).toLowerCase().includes(q)));
   dfInfo('l',rows.length,LIST.length);
+  {const sm=document.querySelector('details[data-sec="listtools"]>summary'),f=DFS.l||{};if(sm)sm.textContent='📅 '+(f.date?'วันที่ '+f.date.slice(8,10)+'/'+f.date.slice(5,7)+(f.from?' '+f.from+'–'+(f.to||''):''):'ทุกวัน')+' ('+rows.length+' รายการ) · เครื่องมือเพิ่มเติม'}
   $('#list').innerHTML=rows.length?rows.map(p=>`<div class="pcard ${SEL&&SEL.has(p.id)?'sel':''}" data-id="${esc(p.id)}">${SEL?`<div class="ck">${SEL.has(p.id)?'✓':''}</div>`:''}
     <img src="${img(p.thumb,200)}" loading="lazy">
     <div class="t"><div class="n">${esc(p.title||p.name||'(ยังไม่ได้ให้ AI ทำ)')}</div>
     <div class="m">${esc(p.id)} · ${p.qty} ชิ้น${p.nVar?' · 🎨 '+p.nVar+' แบบ':''}${p.price?' · ฿'+p.price:''} · ${esc(p.staff||'')}${p.created?' · 🕒 '+esc(String(p.created).slice(8,10)+'/'+String(p.created).slice(5,7)+' '+String(p.created).slice(11,16)):''}</div>
+    ${mkHtml(p.mk)}
     <span class="badge b-${String(p.status).replace(/\s/g,'')}">${esc(p.status)}</span>${cutFail(p)?' <span class="badge" style="background:#fee2e2;color:#b91c1c">⚠️ ตัดพื้นไม่ผ่าน</span>':''}${p.q?' <span class="badge" style="background:#e0e7ff;color:#3730a3">🤖 '+esc(p.q)+'</span>':''}
     ${p.exp.shopee?' 🟠':''}${p.exp.tiktok?' ⚫':''}${p.exp.lazada?' 🔵':''}</div></div>`).join(''):'<div class="card hint">ไม่มีรายการ</div>';
+  LIST.forEach(p=>{const c=PC.get(p.id);if(c&&(c.status!==p.status||String(c.price||'')!==String(p.price||'')||(c.ai_queue||'')!==(p.q||'')||JSON.stringify(mkOf(c.priceRef))!==JSON.stringify(p.mk||null)))PC.delete(p.id)});
+  clearTimeout(PF_T);PF_T=setTimeout(()=>prefetch(rows.filter(p=>p.status!=='รอ AI'&&p.status!=='AI กำลังทำ').slice(0,24).map(p=>p.id)),1200);
   $$('.pcard').forEach(e=>e.onclick=()=>{if(SEL){const id=e.dataset.id;SEL.has(id)?SEL.delete(id):SEL.add(id);renderList();return}openDetail(e.dataset.id)});
   renderSelBar();
   const pend=LIST.filter(p=>p.status==='รอ AI'||p.status==='ผิดพลาด').length;
@@ -840,12 +855,22 @@ let CUR=null, ORDER=[], PTAB='shopee'; const IMGCACHE={};
 async function openDetail(id){
   if(typeof SHOTS!=='undefined'){SHOTS=[];clearTimeout(SHOT_T)}
   if(typeof FRAME_BUSY!=='undefined'&&FRAME_BUSY){toast('รอทำกรอบ+ป้ายจากรูป AI ให้เสร็จสักครู่...');while(FRAME_BUSY)await sleep(300)}
-  $('#detail').classList.remove('hidden');$('#dTitle').textContent=id;
-  $('#dBody').innerHTML='<div class="card"><span class="spin"></span> กำลังโหลด...</div>';$('#dActions').classList.add('hidden');
-  try{CUR=await run('getProduct',id)}catch(e){$('#dBody').innerHTML=`<div class="note err">${esc(errMsg(e))}</div>`;return}
-  PROG='';initOrder();renderDetail();ensureImages();
+  OPEN_ID=id;$('#detail').classList.remove('hidden');$('#dTitle').textContent=id;
+  const cached=PC.get(id);
+  if(cached){CUR=pcStrip(cached);PROG='';initOrder();renderDetail();setBase()}   // เปิดทันทีจากข้อมูลที่เก็บไว้
+  else{$('#dBody').innerHTML='<div class="card"><span class="spin"></span> กำลังโหลด...</div>';$('#dActions').classList.add('hidden')}
+  {const ids=navIds(),i=ids.indexOf(id);if(i>=0){const nb=[ids[i+1],ids[i+2],ids[i-1]].filter(Boolean);prefetch(nb).then(()=>nb.forEach(warmImages))}}
+  let fresh;try{fresh=await run('getProduct',id)}catch(e){if(!cached)$('#dBody').innerHTML=`<div class="note err">${esc(errMsg(e))}</div>`;return}
+  if(OPEN_ID!==id||$('#detail').classList.contains('hidden'))return;
+  if(!cached||JSON.stringify(pcStrip(cached))!==JSON.stringify(fresh)){   // มีข้อมูลใหม่กว่า → อัปเดตโดยไม่ลบสิ่งที่กำลังแก้
+    const st=$('#detail').scrollTop,now=cached?gather():{},base=cached?JSON.parse(BASE_G||'{}'):{},ch=Object.keys(now).filter(k=>now[k]!==base[k]),ord=ORDER.slice(),ordCh=cached&&ORDER.join(',')!==BASE_O;
+    CUR=fresh;if(!cached)PROG='';initOrder();if(ordCh)ORDER=ord;renderDetail();setBase();
+    ch.forEach(k=>{const e=$(`#dBody [data-k="${k}"]`);if(e)e.value=now[k]});if(ch.length)counters();
+    $('#detail').scrollTop=st;
+  }
+  ensureImages();
 }
-$('#dBack').onclick=()=>{$('#detail').classList.add('hidden');loadList()};
+$('#dBack').onclick=()=>{autoSave();$('#detail').classList.add('hidden');loadList()};
 $('#dDel').onclick=async()=>{
   if(!CUR||!confirm('ลบสินค้า '+CUR.id+' และรูปทั้งหมด?'))return;
   await run('deleteProduct',CUR.id);toast('ลบแล้ว');$('#detail').classList.add('hidden');loadList();
@@ -881,10 +906,25 @@ function renderDetail(){
     $('#dReload').onclick=()=>openDetail(c.id);
     return;
   }
-  const imgs=allImages();
+  const imgs=allImages(),r=c.priceRef||{},low=String(c.confidence).toLowerCase()==='low';
+  const cover=ORDER[0]||c.img_white||(c.photosArr||[])[0];
+  // ① สรุปด้านบน: รูป ชื่อ ราคา ราคาตลาด + ไปชิ้นก่อน/ถัดไป
+  h+=`<div class="card" id="sumCard"><div class="row" style="align-items:flex-start;gap:12px">
+      <img src="${img(cover,300)}" style="flex:0 0 92px;width:92px;height:92px;object-fit:cover;border-radius:12px;background:#eee">
+      <div style="flex:1;min-width:0"><div style="font-weight:600;line-height:1.35">${esc(c.name||c.title_shopee||c.id)}</div>
+        <div class="hint" style="margin-top:2px">${esc(c.condition||'')}${c.brand&&c.brand!=='No Brand'?' · '+esc(c.brand):''}${c.model?' · '+esc(c.model):''}</div>
+        <div id="mkLine" style="margin-top:6px">${marketLine(r)}</div></div></div>
+    ${c.ai_note||low?`<div class="note" style="margin-top:8px">🤔 AI ไม่แน่ใจ: ${esc(c.ai_note||'ความมั่นใจต่ำ ควรตรวจชื่อรุ่น/สเปก')}</div>`:''}
+    <div class="row" style="margin-top:8px"><div><div class="lbl">ราคาขาย (฿)</div><input type="number" data-k="price" value="${esc(c.price)}" inputmode="decimal" style="font-size:20px;font-weight:700"></div>
+      <div style="flex:0 0 96px"><div class="lbl">จำนวน</div><input type="number" data-k="qty" value="${esc(c.qty)}" inputmode="numeric"></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="navPrev">◀ ก่อนหน้า</button><button class="btn" id="liveShow2" style="flex:0 0 auto;background:#dc2626;color:#fff">🔴</button><button class="btn primary" id="navNext">ถัดไป ▶</button></div></div>`;
+  // ② ราคาอ้างอิง + หลักฐาน (พับไว้)
+  h+=sec('price',`💰 ราคาอ้างอิง · หลักฐาน <small>${r.n?r.n+' รายการ':'ยังไม่มี'}${(r.shots||[]).length?' · 📸 '+r.shots.length:''}</small>`,priceRefHtml(c.priceRef),false);
+  // ③ รูปสินค้า (เครื่องมือทำรูปพับไว้)
   h+=`<div class="card"><div class="lbl">รูปสินค้า <small>แตะเพื่อเลือก/เรียงลำดับ (รูปที่ 1 = รูปปก) สูงสุด 9 รูป</small></div>
     <div class="gal">${imgs.map(x=>{const n=ORDER.indexOf(x.id);return `<div class="gi ${n>=0?'on':''}" data-id="${x.id}"><img src="${img(x.id)}" loading="lazy">${n>=0?`<div class="no">${n+1}</div>`:''}<a class="zoom" href="${img(x.id,1600)}" target="_blank">🔍</a>${x.kind?`<button class="redo" data-kind="${x.kind}" data-id="${x.id}" title="ไม่ผ่าน ทำใหม่">${x.kind==='extra'?'🗑':'↻'}</button>`:''}<div class="tag">${x.tag}</div></div>`}).join('')}</div>
     <div id="imgProg" class="${PROG?'note':'hidden'}">${PROG}</div>
+    <details class="sec" data-sec="imgtools" ${secOpen('imgtools')?'open':''}><summary>🛠 ทำรูปใหม่ · ปรับขอบเอง · ป้ายขาย</summary>
     <div class="lbl">สร้างรูปใหม่จาก <small>รูปจริงใบที่</small></div>
     <div class="row"><select id="srcIdx" style="flex:0 0 70px">${(c.photosArr||[]).map((_,i)=>`<option value="${i}">${i+1}</option>`).join('')}</select>
       ${BOOT.whiteMode!=='OFF'?`<button class="btn sm" id="rgWhite">🔄 พื้นขาว</button>`:''}
@@ -898,32 +938,31 @@ function renderDetail(){
       ${bannerForm(c.bannerObj||{})}
       <canvas id="bn"></canvas>
       <div class="row" style="margin-top:8px"><button class="btn" id="bnPreview">👁 ดูตัวอย่าง</button><button class="btn primary" id="bnSave">💾 บันทึกป้าย</button></div>
-    </div></div>`;
-
-  h+=promptsHtml(c);
-
-  const low=String(c.confidence).toLowerCase()==='low';
-  h+=`<div class="card"><div class="lbl">AI ระบุว่าเป็น</div>
-    <div><b>${esc(c.name)}</b></div>
-    <div class="hint">ยี่ห้อ: ${esc(c.brand)} ${c.model?'· รุ่น: '+esc(c.model):''}<br>หมวดหมู่แนะนำ: ${esc(c.category)}<br>กลุ่มลูกค้า: ${esc(c.target)}<br>ความมั่นใจ: ${esc(c.confidence)}${c.ai_time?'<br>⏱️ '+esc(c.ai_time):''}</div>
-    ${c.ai_note||low?`<div class="note">🤔 AI ไม่แน่ใจ: ${esc(c.ai_note||'ความมั่นใจต่ำ ควรตรวจชื่อรุ่น/สเปก')}</div>`:''}
-    <div class="lbl">ข้อมูลเพิ่มเติม <small>แก้แล้วกดให้ AI เขียนใหม่ได้</small></div>
-    <textarea data-k="extra">${esc(c.extra)}</textarea>
-    <button class="btn" id="dRe" style="margin-top:8px">✍️ ให้ AI เขียนข้อความใหม่</button></div>`;
-
+    </div></details></div>`;
+  // ④ ชื่อ/รายละเอียดแต่ละร้าน
+  h+=`<div class="card"><div class="tabs">${['shopee','tiktok','lazada'].map(p=>`<button class="btn sm ${p===PTAB?'primary':''}" data-tab="${p}">${{shopee:'🟠 Shopee',tiktok:'⚫ TikTok',lazada:'🔵 Lazada'}[p]}</button>`).join('')}</div>
+    ${['shopee','tiktok','lazada'].map(p=>`<div class="ptab ${p===PTAB?'':'hidden'}" data-p="${p}">
+      <div class="lbl">ชื่อสินค้า <span class="cnt" data-cnt="title_${p}"></span></div>
+      <textarea data-k="title_${p}" data-max="${BOOT.max[p]}" style="min-height:70px">${esc(c['title_'+p])}</textarea>
+      <div class="lbl">รายละเอียด <span class="cnt" data-cnt="desc_${p}"></span></div>
+      <textarea data-k="desc_${p}" style="min-height:200px">${esc(c['desc_'+p])}</textarea>
+      ${p==='lazada'?`<div class="lbl">จุดเด่น (บรรทัดละข้อ)</div><textarea data-k="highlights">${esc(c.highlights)}</textarea>`:''}
+    </div>`).join('')}
+    <details class="sec" data-sec="tags" ${secOpen('tags')?'open':''}><summary>#️⃣ แฮชแท็ก · คีย์เวิร์ด</summary>
+      <div class="lbl">แฮชแท็ก</div><textarea data-k="hashtags" style="min-height:60px">${esc(c.hashtags)}</textarea>
+      <div class="lbl">คีย์เวิร์ด</div><textarea data-k="keywords" style="min-height:60px">${esc(c.keywords)}</textarea></details></div>`;
+  // ⑤ ข้อมูลสินค้า: ที่ใช้บ่อยโชว์ ที่เหลือพับ
   h+=`<div class="card">
-    <div class="row"><div><div class="lbl">ราคา (฿)</div><input type="number" data-k="price" value="${esc(c.price)}" inputmode="decimal"></div>
-      <div><div class="lbl">จำนวน</div><input type="number" data-k="qty" value="${esc(c.qty)}" inputmode="numeric"></div></div>
-    ${priceRefHtml(c.priceRef)}
-    ${variantsHtml(c)}
-    <div class="row"><div><div class="lbl">SKU</div><input type="text" data-k="sku" value="${esc(c.sku)}"></div>
+    <div class="row"><div><div class="lbl">สภาพ</div><select data-k="condition">${CONDS.map(x=>`<option ${x.v===c.condition?'selected':''}>${esc(x.v)}</option>`).join('')}</select></div>
       <div><div class="lbl">แหล่งสินค้า</div><select data-k="lot_origin"><option value="">-</option>${ORIGS.map(o=>`<option value="${o.v}" ${c.lot_origin===o.v?'selected':''}>${o.th}</option>`).join('')}</select></div></div>
-    <div class="row"><div><div class="lbl">สภาพ</div><select data-k="condition">${CONDS.map(x=>`<option ${x.v===c.condition?'selected':''}>${esc(x.v)}</option>`).join('')}</select></div></div>
+    ${variantsHtml(c)}
+    ${c.est_flag?`<div class="note">📏 ${esc(c.est_flag)} — ควรชั่ง/วัดจริงเพื่อค่าส่งที่ถูกต้อง</div>`:''}
+    <details class="sec" data-sec="more" ${secOpen('more')?'open':''}><summary>📦 SKU · น้ำหนัก/ขนาด · ยี่ห้อ · หมวดหมู่ · คุณสมบัติ</summary>
+    <div class="lbl">SKU</div><input type="text" data-k="sku" value="${esc(c.sku)}">
     <div class="row"><div><div class="lbl">น้ำหนักพัสดุ (g)</div><input type="number" data-k="weight" value="${esc(c.weight)}"></div>
       <div><div class="lbl">ขนาดพัสดุ ยxกxส (cm)</div><input type="text" data-k="size" value="${esc(c.size)}"></div></div>
     <div class="row"><div><div class="lbl">น้ำหนักสินค้า (g)</div><input type="number" data-k="item_weight" value="${esc(c.item_weight)}"></div>
       <div><div class="lbl">ขนาดสินค้า (cm)</div><input type="text" data-k="item_size" value="${esc(c.item_size)}"></div></div>
-    ${c.est_flag?`<div class="note">📏 ${esc(c.est_flag)} — ควรชั่ง/วัดจริงเพื่อค่าส่งที่ถูกต้อง</div>`:''}
     <div class="row"><div><div class="lbl">ยี่ห้อ</div><input type="text" data-k="brand" value="${esc(c.brand)}"></div>
       <div><div class="lbl">ประเทศที่ผลิต</div><input type="text" data-k="origin" value="${esc(c.origin)}"></div></div>
     <div class="row"><div><div class="lbl">วัสดุ</div><input type="text" data-k="material" value="${esc(c.material)}"></div>
@@ -933,27 +972,25 @@ function renderDetail(){
     <div class="lbl">หมวด TikTok Shop</div><input type="text" data-k="cat_tiktok" value="${esc(c.cat_tiktok||c.category)}">
     <div class="lbl">หมวด Lazada</div><input type="text" data-k="cat_lazada" value="${esc(c.cat_lazada||c.category)}">
     <div class="lbl">คุณสมบัติอื่น <small>บรรทัดละ 1 ข้อ เช่น ความจุ: 500 ml</small></div><textarea data-k="attrs" style="min-height:70px">${esc(c.attrs)}</textarea>
-  </div>`;
-
-  h+=`<div class="card"><div class="tabs">${['shopee','tiktok','lazada'].map(p=>`<button class="btn sm ${p===PTAB?'primary':''}" data-tab="${p}">${{shopee:'🟠 Shopee',tiktok:'⚫ TikTok',lazada:'🔵 Lazada'}[p]}</button>`).join('')}</div>
-    ${['shopee','tiktok','lazada'].map(p=>`<div class="ptab ${p===PTAB?'':'hidden'}" data-p="${p}">
-      <div class="lbl">ชื่อสินค้า <span class="cnt" data-cnt="title_${p}"></span></div>
-      <textarea data-k="title_${p}" data-max="${BOOT.max[p]}" style="min-height:70px">${esc(c['title_'+p])}</textarea>
-      <div class="lbl">รายละเอียด <span class="cnt" data-cnt="desc_${p}"></span></div>
-      <textarea data-k="desc_${p}" style="min-height:240px">${esc(c['desc_'+p])}</textarea>
-      ${p==='lazada'?`<div class="lbl">จุดเด่น (บรรทัดละข้อ)</div><textarea data-k="highlights">${esc(c.highlights)}</textarea>`:''}
-    </div>`).join('')}
-    <div class="lbl">แฮชแท็ก</div><textarea data-k="hashtags" style="min-height:60px">${esc(c.hashtags)}</textarea>
-    <div class="lbl">📣 แคปชั่นโพสต์เพจ <small>{ราคา} = ใส่ราคาให้อัตโนมัติ</small> <button class="btn sm cpy" data-src="caption_fb" style="float:right">📋</button></div><textarea data-k="caption_fb" style="min-height:160px">${esc(c.caption_fb)}</textarea>
-    <div class="lbl">🎤 สคริปต์พูดไลฟ์ <button class="btn sm cpy" data-src="live_script" style="float:right">📋</button></div><textarea data-k="live_script" style="min-height:130px">${esc(c.live_script)}</textarea>
-    <button class="btn" id="saveAllImg" style="width:100%;margin-top:10px">📱 บันทึกรูปสินค้านี้ลงมือถือ</button>
-    <div class="lbl">คีย์เวิร์ด</div><textarea data-k="keywords" style="min-height:60px">${esc(c.keywords)}</textarea>
-  </div>`;
-  h+=clipCardHtml(c);
+    </details></div>`;
+  // ⑥ AI ระบุ + ข้อมูลเพิ่มเติม (พับ แตะเพื่อแก้)
+  h+=sec('ai',`🤖 AI ระบุ · 📝 ข้อมูลเพิ่มเติม <small>${esc(String(c.extra||'').replace(/\s+/g,' ').slice(0,40))}${String(c.extra||'').length>40?'…':''}</small>`,
+    `<div class="hint">ยี่ห้อ: ${esc(c.brand)} ${c.model?'· รุ่น: '+esc(c.model):''}<br>หมวดหมู่แนะนำ: ${esc(c.category)}<br>กลุ่มลูกค้า: ${esc(c.target)}<br>ความมั่นใจ: ${esc(c.confidence)}${c.ai_time?'<br>⏱️ '+esc(c.ai_time):''}</div>
+    <div class="lbl">ข้อมูลเพิ่มเติม <small>แก้แล้วกดให้ AI เขียนใหม่ได้</small></div>
+    <textarea data-k="extra">${esc(c.extra)}</textarea>
+    <button class="btn" id="dRe" style="margin-top:8px">✍️ ให้ AI เขียนข้อความใหม่</button>`,false);
+  // ⑦ แคปชั่น + สคริปต์ไลฟ์
+  h+=sec('cap','📣 แคปชั่นเพจ · 🎤 สคริปต์ไลฟ์',`
+    <div class="lbl">📣 แคปชั่นโพสต์เพจ <small>{ราคา} = ใส่ราคาให้อัตโนมัติ</small> <button class="btn sm cpy" data-src="caption_fb" style="float:right">📋</button></div><textarea data-k="caption_fb" style="min-height:150px">${esc(c.caption_fb)}</textarea>
+    <div class="lbl">🎤 สคริปต์พูดไลฟ์ <button class="btn sm cpy" data-src="live_script" style="float:right">📋</button></div><textarea data-k="live_script" style="min-height:120px">${esc(c.live_script)}</textarea>
+    <button class="btn" id="saveAllImg" style="width:100%;margin-top:10px">📱 บันทึกรูปสินค้านี้ลงมือถือ</button>`,false);
+  // ⑧ Prompt รูปตามสไตล์ + คลิป (พับ)
+  h+=promptsHtml(c);
+  h+=sec('clip',`🎬 คลิปขาย <small>${c.clip_file?'มีคลิปแล้ว · '+esc(c.clip_q||''):c.clipObj?'มีบทแล้ว':''}</small>`,clipCardHtml(c).replace(/^<div class="card" id="clipCard">/,'<div id="clipCard">'),false);
   if(c.approved_at)h+=`<div class="hint" style="text-align:center">อนุมัติโดย ${esc(c.approved_by)} · ${esc(c.approved_at)}</div>`;
 
   $('#dBody').innerHTML=h;$('#dActions').classList.remove('hidden');
-  bindDetail();bindClip();
+  bindDetail();bindClip();bindSummary();
 }
 const baht=n=>'฿'+Math.round(Number(n)).toLocaleString();
 function variantsHtml(c){
@@ -1030,19 +1067,19 @@ document.addEventListener('paste',e=>{if(!CUR||$('#detail').classList.contains('
 function promptsHtml(c){
   const ps=c.prompts||[];if(!ps.length)return '';
   const A=aiSite();
-  return `<div class="card"><div class="lbl">✨ Prompt รูปตามสไตล์ <small>AI เขียนให้ตามแนวสินค้า แก้ได้</small></div>
+  return `<details class="card sec" data-sec="prompts" ${secOpen('prompts')?'open':''}><summary class="lbl">✨ Prompt รูปตามสไตล์ <small>${ps.length} แบบ · ${ps.map(p=>esc(p.style_th||'')).filter(Boolean).join(' / ').slice(0,60)}</small></summary>
     <div class="row" style="margin-bottom:8px;align-items:center"><span class="hint" style="margin:0">ทำรูปที่:</span><select id="aiSite" style="max-width:180px">${Object.entries(AI_SITES).map(([k,v])=>`<option value="${k}" ${k===A.k?'selected':''}>${v.name}</option>`).join('')}</select></div>
     ${ps.map((p,i)=>`<div style="margin-bottom:12px"><div class="hint" style="margin-bottom:4px"><b>${i+1}. ${esc(p.style_th||'สไตล์ '+(i+1))}</b></div>
-      <textarea class="pr" data-i="${i}" style="min-height:110px;font-size:13px">${esc(p.prompt_en)}</textarea>
+      <details><summary class="hint">แก้ prompt</summary><textarea class="pr" data-i="${i}" style="min-height:110px;font-size:13px">${esc(p.prompt_en)}</textarea></details>
       <div class="row" style="margin-top:6px;flex-wrap:wrap">
         <button class="btn sm prCopy" data-i="${i}">📋 คัดลอก</button>
         <button class="btn sm primary prSend" data-i="${i}">📤 ส่งไป ${A.name}</button>
         <button class="btn sm prGen" data-i="${i}">✨ สร้างเลย</button></div>
       <label class="slot" data-i="${i}"><input type="file" accept="image/*" hidden class="slotIn" data-i="${i}">${p.result_id&&(c.extraArr||[]).includes(p.result_id)?`<img src="${img(p.result_id,400)}"><span>แตะเพื่อเปลี่ยนรูป</span>`:'<b>📥 ใส่รูปที่ได้จาก '+A.name+' ตรงนี้</b><span>แตะเลือกรูป · ลากรูปมาวาง · หรือกด Ctrl+V</span>'}</label>
       <button class="btn sm slotPaste" data-i="${i}" style="margin-top:6px">📋 วางรูปที่คัดลอกจาก ${A.name}</button>${p.result_id&&(c.extraArr||[]).includes(p.result_id)?` <button class="btn sm primary useBase" data-id="${p.result_id}" style="margin-top:6px">⭐ ใช้รูปนี้ทำพื้นขาว + กรอบเพจ + ป้ายขาย</button>`:''}</div>`).join('')}
-    <div class="hint">📤 <b>มือถือ:</b> กดส่งไป ${A.name} → เลือกแอป ${A.name} ในหน้าแชร์ → รูป + prompt ไปพร้อมกัน กดส่งได้เลย<br>🖥️ <b>คอม:</b> ระบบคัดลอกรูปให้ → ในหน้า ${A.name} กด Ctrl+V วางรูป → กด 📋 คัดลอก แล้ว Ctrl+V วาง prompt<br>ได้รูปแล้ว บันทึกรูป แล้วกด 📤 อัปโหลดด้านล่าง<br>✨ สร้างเลย: ระบบทำให้อัตโนมัติ (ต้องเปิด Billing Gemini ประมาณ 1-2 บาท/รูป)</div>
+    <details><summary class="hint">วิธีใช้</summary><div class="hint">📤 <b>มือถือ:</b> กดส่งไป ${A.name} → เลือกแอป ${A.name} ในหน้าแชร์ → รูป + prompt ไปพร้อมกัน กดส่งได้เลย<br>🖥️ <b>คอม:</b> ระบบคัดลอกรูปให้ → ในหน้า ${A.name} กด Ctrl+V วางรูป → กด 📋 คัดลอก แล้ว Ctrl+V วาง prompt<br>ได้รูปแล้ว บันทึกรูป แล้วกด 📤 อัปโหลดด้านล่าง<br>✨ สร้างเลย: ระบบทำให้อัตโนมัติ (ต้องเปิด Billing Gemini ประมาณ 1-2 บาท/รูป)</div></details>
     <label class="btn" style="margin-top:8px;width:100%"><input type="file" id="upExtra" accept="image/*" multiple hidden>📤 อัปโหลดรูปที่ทำเสร็จ</label>
-  </div>`;
+  </details>`;
 }
 let ACTIVE_SLOT=0;
 /* ใส่รูปผลลัพธ์เข้าสินค้า (เป็นรูปสไตล์เพิ่มเติม) และผูกกับ prompt ที่ i */
@@ -1149,7 +1186,7 @@ function bindDetail(){
   $$('.prCopy').forEach(b=>b.onclick=async()=>{const t=$(`.pr[data-i="${b.dataset.i}"]`).value;
     try{await navigator.clipboard.writeText(t);toast('คัดลอกแล้ว')}catch(e){const ta=$(`.pr[data-i="${b.dataset.i}"]`);ta.select();document.execCommand('copy');toast('คัดลอกแล้ว')}});
   $$('.prSend').forEach(b=>b.onclick=()=>sendToGemini(+b.dataset.i));
-  if($$('.prSend').length&&(CUR.photosArr||[])[0])dataUrl(CUR.photosArr[0]).catch(()=>{});   // โหลดรูปรอไว้ กดส่งแล้วคัดลอกได้ทันที
+  {const d=document.querySelector('details[data-sec="prompts"]');const pre=()=>{if(d&&d.open&&(CUR.photosArr||[])[0])dataUrl(CUR.photosArr[0]).catch(()=>{})};if(d){d.addEventListener('toggle',pre);pre()}}   // โหลดรูปรอไว้เฉพาะตอนเปิดส่วน Prompt
   if($('#shapeSel')){$('#shapeSel').value=shapeOf(CUR.id);$('#shapeSel').onchange=e=>{try{localStorage.setItem('shape:'+CUR.id,e.target.value)}catch(x){}toast('ตั้งแล้ว → กด 🔄 พื้นขาว เพื่อตัดใหม่',4000)}}
   if($('#aiSite'))$('#aiSite').onchange=e=>{try{localStorage.setItem('aiSite',e.target.value)}catch(x){}const n=aiSite().name;$$('.prSend,.slotPaste,.slot b,#aiSite~*,.prSend~.hint').forEach(x=>x.textContent=x.textContent.replace(/Gemini|ChatGPT/g,n));const h=$('#aiSite').closest('.card').querySelector(':scope>.hint');if(h)h.innerHTML=h.innerHTML.replace(/(ส่งไป |แอป |หน้า )(Gemini|ChatGPT)/g,'$1'+n);toast('ใช้ '+n+' ทำรูป')};
   // ช่องใส่รูปผลลัพธ์จาก Gemini: แตะเลือก / ลากวาง / Ctrl+V / ปุ่มวางจากคลิปบอร์ด
@@ -1719,9 +1756,12 @@ async function buildImages(p,log){
   return {p:r,failed:b.failed};
 }
 async function ensureImages(){
-  if(MAKING||!CUR||!(CUR.title_shopee||CUR.name))return;MAKING=true;
+  if(MAKING||!CUR||!(CUR.title_shopee||CUR.name))return;
+  if(BUILT.has(CUR.id)||/ตัดพื้นหลังไม่ผ่าน/.test(CUR.error||''))return;   // ลองทำรูปอัตโนมัติแค่ครั้งเดียวต่อการเปิดแอป (กันโหลดซ้ำทุกครั้งที่เปิด)
+  BUILT.add(CUR.id);MAKING=true;const myId=CUR.id;
   try{
     const r=await buildImages(CUR,t=>setProg('🔄 '+esc(t)));
+    if(r&&(!CUR||CUR.id!==myId)){pcPut(r.p);return}
     if(r){const keep=gather();CUR=r.p;
       [CUR.img_frame,CUR.img_white,CUR.img_banner,CUR.img_scene].concat(CUR.extraArr||[]).forEach((x,i)=>{if(x&&!ORDER.includes(x)&&ORDER.length<9){if(x===CUR.img_frame)ORDER.unshift(x);else ORDER.push(x)}});
       renderDetail();restore(keep)}
@@ -1849,7 +1889,7 @@ async function drawBanner(cv,src,b,shop,price,cutIn,seed){
 /* ---------- บันทึก / อนุมัติ ---------- */
 $('#dSave').onclick=async()=>{
   const b=$('#dSave');b.disabled=true;
-  try{CUR=await run('updateProduct',CUR.id,Object.assign(gather(),{img_order:ORDER.join(',')}));toast('บันทึกแล้ว')}catch(e){toast(errMsg(e),4000)}
+  try{CUR=await run('updateProduct',CUR.id,Object.assign(gather(),{img_order:ORDER.join(',')}));setBase();toast('บันทึกแล้ว')}catch(e){toast(errMsg(e),4000)}
   b.disabled=false;
 };
 $('#dApprove').onclick=async()=>{
@@ -2519,6 +2559,61 @@ function liveGo(d){if(!LV)return;LV.i=(LV.i+d+LV.ids.length)%LV.ids.length;liveL
 function closeLive(){if(!LV)return;clearInterval(LV.t);LV=null;const e=$('#live');if(e)e.remove();try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}
 document.addEventListener('keydown',e=>{if(!LV)return;if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();liveGo(1)}else if(e.key==='ArrowLeft'){liveGo(-1)}else if(e.key==='Escape')closeLive()});
 $('#btnLive').onclick=()=>{const ids=liveIds();if(!ids.length)return toast('ไม่มีรายการ');openLiveShow(ids[0],ids)};
+
+/* =================== เปิดดูสินค้าเร็ว: เก็บข้อมูลไว้ล่วงหน้า + ส่วนที่ไม่ค่อยใช้พับไว้ =================== */
+const PC=new Map();
+try{Object.entries(JSON.parse(localStorage.getItem('pcache')||'{}')).forEach(([k,v])=>PC.set(k,v))}catch(e){}
+let PC_T=null,BASE_G='',BASE_O='',OPEN_ID=null,PF_T=null;const BUILT=new Set();
+function pcSave(){clearTimeout(PC_T);PC_T=setTimeout(()=>{try{localStorage.setItem('pcache',JSON.stringify(Object.fromEntries([...PC.entries()].slice(-60))))}catch(e){try{localStorage.removeItem('pcache')}catch(_){}}},1500)}
+function pcPut(p){if(p&&p.id&&Array.isArray(p.photosArr)){PC.delete(p.id);PC.set(p.id,Object.assign({},p,{_t:Date.now()}));pcSave()}}
+const pcStrip=p=>{const o=Object.assign({},p);delete o._t;return o};
+function mkOf(r){if(!r)return null;if(r.mode==='pending')return {pend:1};const m={};['jp_thb','used_low_thb','used_high_thb','new_thb','suggested_thb'].forEach(k=>{if(Number(r[k])>0)m[k.replace('_thb','')]=Math.round(r[k])});m.n=r.n||0;m.ev=(r.shots||[]).length;if(r.ev_req||r.ev_try||r.scout_req)m.wait=1;return m}
+async function prefetch(ids){
+  ids=[...new Set(ids.filter(Boolean))].filter(id=>{const c=PC.get(id);return !c||Date.now()-c._t>10*60e3});
+  for(let i=0;i<ids.length;i+=8){try{const arr=await run('getProducts',ids.slice(i,i+8));(arr||[]).forEach(pcPut)}catch(e){break}}
+}
+function warmImages(id){const c=PC.get(id);if(!c)return;const cover=String(c.img_order||'').split(',')[0]||c.img_white||(c.photosArr||[])[0];[cover].concat(c.photosArr||[]).slice(0,6).forEach((f,k)=>{if(f){const im=new Image();im.src=img(f,k?400:300)}})}
+function navIds(){const ids=[...$$('#list .pcard')].map(e=>e.dataset.id);return ids.length?ids:LIST.map(p=>p.id)}
+function setBase(){BASE_G=JSON.stringify(gather());BASE_O=ORDER.join(',')}
+function isDirty(){return !!CUR&&!!BASE_G&&(JSON.stringify(gather())!==BASE_G||ORDER.join(',')!==BASE_O)}
+function autoSave(){if(!isDirty())return;const id=CUR.id,payload=Object.assign(gather(),{img_order:ORDER.join(',')});
+  run('updateProduct',id,payload).then(()=>toast('💾 บันทึก '+id+' ให้แล้ว')).catch(e=>toast('บันทึก '+id+' ไม่สำเร็จ: '+errMsg(e),6000))}
+async function goRel(d){
+  if(!CUR)return;const ids=navIds(),i=ids.indexOf(CUR.id),j=(i<0?0:i+d);
+  if(j<0||j>=ids.length)return toast(d>0?'ชิ้นสุดท้ายในรายการแล้ว':'ชิ้นแรกในรายการแล้ว');
+  autoSave();await openDetail(ids[j]);$('#detail').scrollTop=0;
+}
+function sec(key,title,inner,def){return `<details class="card sec" data-sec="${key}" ${secOpen(key,def)?'open':''}><summary class="lbl">${title}</summary>${inner}</details>`}
+function secOpen(key,def){const v=ls('sec_'+key);return v===null||v===undefined?!!def:v==='1'}
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.matches&&d.matches('details[data-sec]'))ls('sec_'+d.dataset.sec,d.open?'1':'0')},true);
+function marketLine(r){
+  r=r||{};const has=k=>Number(r[k])>0,ch=[];
+  if(r.mode==='pending')return '<span class="hint"><span class="spin"></span> กำลังหาราคาตลาด...</span>';
+  if(has('jp_thb'))ch.push(`🇯🇵 ~${baht(r.jp_thb)}`);
+  if(has('used_low_thb'))ch.push(`มือสอง ${baht(r.used_low_thb)}–${baht(r.used_high_thb||r.used_low_thb)}`);
+  if(has('new_thb'))ch.push(`มือหนึ่ง ~${baht(r.new_thb)}`);
+  let s=ch.length?`<div class="mk">${ch.map(x=>`<span class="mkc">${x}</span>`).join('')}</div>`:'<span class="hint">ยังไม่มีราคาตลาด</span>';
+  s+='<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px;justify-content:flex-start">';
+  if(has('suggested_thb'))s+=`<button class="btn sm useSug" data-v="${Math.round(r.suggested_thb)}" style="flex:0 0 auto">ใช้ราคาแนะนำ ${baht(r.suggested_thb)}</button>`;
+  if((r.shots||[]).length)s+=`<button class="btn sm" data-open="price" style="flex:0 0 auto">📸 หลักฐาน ${r.shots.length}</button>`;
+  else if(r.ev_req||r.ev_try)s+='<span class="hint" style="flex:0 0 auto">📸 AI กำลังหา...</span>';
+  else s+='<button class="btn sm" id="evQuick" style="flex:0 0 auto">📸 ให้ AI หาราคา</button>';
+  return s+'</div>';
+}
+function mkHtml(m){
+  if(!m)return '';if(m.pend)return '<div class="hint" style="margin-top:2px">💰 กำลังหาราคา...</div>';
+  const a=[];if(m.jp)a.push('🇯🇵'+baht(m.jp));if(m.used_low)a.push('มือสอง '+baht(m.used_low)+(m.used_high&&m.used_high!==m.used_low?'–'+Math.round(m.used_high).toLocaleString():''));if(m.new)a.push('ใหม่ '+baht(m.new));
+  if(!a.length&&!m.sug)return m.wait?'<div class="hint" style="margin-top:2px">💰 รอ AI หาราคา...</div>':'';
+  return `<div class="hint" style="margin-top:2px;color:#065f46">💰 ${a.join(' · ')}${m.sug?' · แนะนำ '+baht(m.sug):''}${m.ev?' · 📸'+m.ev:''}</div>`;
+}
+function bindSummary(){
+  if($('#navPrev'))$('#navPrev').onclick=()=>goRel(-1);
+  if($('#navNext'))$('#navNext').onclick=()=>goRel(1);
+  if($('#liveShow2'))$('#liveShow2').onclick=()=>openLiveShow(CUR.id);
+  $$('.useSug').forEach(b=>b.onclick=()=>{$('[data-k=price]').value=b.dataset.v;toast('ใส่ราคา '+baht(b.dataset.v)+' แล้ว (บันทึกให้เองตอนไปชิ้นถัดไป หรือกด 💾)')});
+  $$('[data-open]').forEach(b=>b.onclick=()=>{const d=document.querySelector(`details[data-sec="${b.dataset.open}"]`);if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})}});
+  if($('#evQuick'))$('#evQuick').onclick=()=>{const b=$('#evPrice');if(b)b.click()};
+}
 </script>
 </body>
 </html>
