@@ -654,6 +654,11 @@ function renderList(){
   const cutFail=p=>/ตัดพื้นหลังไม่ผ่าน/.test(String(p.error||'')),nFail=LIST.filter(cutFail).length,nQ=LIST.filter(p=>p.q).length;
   const A=aiSite();$('#aiPick').innerHTML='<span class="hint" style="margin:0 4px 0 0;align-self:center">🎨 ทำรูปด้วย:</span>'+Object.entries(AI_SITES).map(([k,v])=>`<button class="chip ${k===A.k?'on':''}" data-k="${k}">${k===A.k?'✅ ':''}${v.name}</button>`).join('');
   $$('#aiPick .chip').forEach(b=>b.onclick=()=>{try{localStorage.setItem('aiSite',b.dataset.k)}catch(e){}renderList();toast('ทำรูปด้วย '+aiSite().name)});
+  const fin=LIST.filter(p=>/^รอทำกรอบ/.test(p.q||''));
+  if(fin.length){const bt=document.createElement('button');bt.className='chip on';bt.id='finAi';bt.textContent=`🖼 ทำกรอบ+ป้ายจากรูป AI (${fin.length})`;$('#aiPick').appendChild(bt);
+    bt.onclick=async()=>{bt.disabled=true;let k=0;for(const it of fin){bt.innerHTML=`<span class="spin"></span> ${++k}/${fin.length}`;
+      try{CUR=await run('getProduct',it.id);ORDER=String(CUR.img_order||'').split(',').filter(Boolean);if(CUR.img_white)await useAsBase(CUR.img_white);await run('setAiQueue',[it.id],false)}catch(e){toast(it.id+': '+errMsg(e),5000)}}
+      toast('✅ ทำกรอบเพจ + ป้ายขายจากรูป AI ครบแล้ว',4000);loadList()}}
   $('#filters').innerHTML=STS.map(s=>`<button class="chip ${s===FILTER?'on':''}" data-s="${s}">${s} ${s==='ทั้งหมด'?LIST.length:(c[s]||0)}</button>`).join('')+(nFail?`<button class="chip ${FILTER==='CUTFAIL'?'on':''}" data-s="CUTFAIL">⚠️ ตัดพื้นไม่ผ่าน ${nFail}</button>`:'')+(nQ?`<button class="chip ${FILTER==='AIQ'?'on':''}" data-s="AIQ">🤖 คิวแก้รูป ${nQ}</button>`:'');
   $$('#filters .chip').forEach(b=>b.onclick=()=>{FILTER=b.dataset.s;renderList()});
   const q=$('#q').value.trim().toLowerCase();
