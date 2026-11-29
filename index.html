@@ -693,7 +693,9 @@ function renderSelBar(){
     <button class="btn sm" id="sMerge" ${n>1?'':'disabled'} style="background:#ede9fe;color:#5b21b6">🔗 รวมเป็นรายการเดียว (หลายตัวเลือก)</button>
     <button class="btn sm" id="sDel" ${n?'':'disabled'} style="background:#fee2e2;color:#b91c1c">🗑 ลบที่เลือก</button>
     <button class="btn sm ok" id="sAllScene" ${n?'':'disabled'}>🗂 ส่งรวม: ทำฉากพื้นหลัง</button>
-    <button class="btn sm ok" id="sAll1" ${n?'':'disabled'}>🗂 ส่งรวม: พื้นขาว</button>`;
+    <button class="btn sm ok" id="sAll1" ${n?'':'disabled'}>🗂 ส่งรวม: พื้นขาว</button>
+    <button class="btn sm" id="sClip" ${n?'':'disabled'} style="background:#1e1b4b;color:#fff">🎬 ทำคลิปขาย</button>`;
+  $('#sClip').onclick=()=>{const ids=[...SEL];if(!ids.length)return;if(!confirm(`ทำคลิปขาย ${ids.length} คลิป (ชิ้นละ ~${clipOpt().sec+15} วิ)\nเสียง ${clipOpt().voice} · ใช้บทที่มี (ไม่มีบท = AI เขียนให้)\nเปิดหน้าจอค้างไว้ระหว่างทำ`))return;SEL=null;$('#btnSel').textContent='☑️ เลือก';renderList();clipBatch(ids)};
   $('#sAll').onclick=()=>{vis.forEach(id=>SEL.add(id));renderList()};
   $('#sMerge').onclick=async()=>{const ids=[...SEL];if(ids.length<2)return;
     const nm=id=>{const p=LIST.find(x=>x.id===id);return p?String(p.name||p.id).slice(0,40):id};
@@ -937,10 +939,11 @@ function renderDetail(){
     <button class="btn" id="saveAllImg" style="width:100%;margin-top:10px">📱 บันทึกรูปสินค้านี้ลงมือถือ</button>
     <div class="lbl">คีย์เวิร์ด</div><textarea data-k="keywords" style="min-height:60px">${esc(c.keywords)}</textarea>
   </div>`;
+  h+=clipCardHtml(c);
   if(c.approved_at)h+=`<div class="hint" style="text-align:center">อนุมัติโดย ${esc(c.approved_by)} · ${esc(c.approved_at)}</div>`;
 
   $('#dBody').innerHTML=h;$('#dActions').classList.remove('hidden');
-  bindDetail();
+  bindDetail();bindClip();
 }
 const baht=n=>'฿'+Math.round(Number(n)).toLocaleString();
 function variantsHtml(c){
@@ -2075,6 +2078,348 @@ if($('#cutPref')){$('#cutPref').value=cutPref();$('#cutPref').onchange=e=>{try{l
 $('#nStop').onclick=()=>{NIGHT=false;try{WAKE&&WAKE.release()}catch(e){}WAKE=null;nlog('หยุดแล้ว');$('#night').classList.add('hidden');loadList()};
 
 applyLang();renderThumbs();
+
+/* =================== 🎬 นักตัดต่อ: ทำคลิปขายแนวตั้ง 9:16 (ทำในเครื่อง ฟรี) =================== */
+const VOICES=[['Puck','สดใส ร่าเริง'],['Kore','หนักแน่น ชัด'],['Zephyr','สดชื่น'],['Leda','วัยรุ่น'],['Aoede','สบายๆ'],['Charon','นุ่มลึก'],['Fenrir','ตื่นเต้น'],['Laomedeia','ร่าเริง'],['Achird','เป็นมิตร'],['Sadachbia','มีชีวิตชีวา'],['Sulafat','อบอุ่น'],['Vindemiatrix','อ่อนโยน']];
+const ANGLES=[['auto','🤖 AI เลือกให้'],['problem','😩 ปัญหา→ทางแก้'],['funny','😂 ตลก'],['deal','💰 คุ้ม/ราคาดี'],['rare','🇯🇵 ของหายาก'],['gift','🎁 ของขวัญ']];
+const clipOpt=()=>({voice:ls('clipVoice')||BOOT.ttsVoice||'Puck',angle:ls('clipAngle')||BOOT.clipAngle||'auto',sec:+(ls('clipSec')||BOOT.clipSec||20),music:ls('clipMusic')!=='0'});
+let CLIP_STOP=false;
+
+function pcmBuffer(ac,b64,rate){
+  const bin=atob(b64),n=bin.length>>1,buf=ac.createBuffer(1,Math.max(1,n),rate||24000),d=buf.getChannelData(0);
+  for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;d[i]=v/32768}
+  return buf;
+}
+async function playVoiceSample(voice,btn){
+  const old=btn&&btn.textContent;if(btn){btn.disabled=true;btn.innerHTML='<span class="spin"></span>'}
+  try{const r=await run('clipVoice','สวัสดีค่ะ ของญี่ปุ่นแท้ๆ สภาพดี ราคาเบาๆ กดตะกร้าได้เลยนะคะ',voice);
+    const ac=new (window.AudioContext||window.webkitAudioContext)();const s=ac.createBufferSource();s.buffer=pcmBuffer(ac,r.b64,r.rate);s.connect(ac.destination);s.start();s.onended=()=>ac.close()}
+  catch(e){toast(errMsg(e),5000)}
+  if(btn){btn.disabled=false;btn.textContent=old}
+}
+function loadImg(src){return new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src})}
+/* ตัดคำไทยให้ขึ้นบรรทัดใหม่ไม่แยกสระ/วรรณยุกต์ */
+function wrapLines(ctx,text,maxW,maxLines){
+  text=String(text||'').trim();if(!text)return [];
+  let parts;try{parts=[...new Intl.Segmenter('th',{granularity:'word'}).segment(text)].map(x=>x.segment)}catch(e){parts=text.split(/(\s+)/)}
+  const lines=[];let cur='';
+  for(const p of parts){const t=cur+p;if(ctx.measureText(t).width<=maxW||!cur){cur=t}else{lines.push(cur.trim());cur=p.trimStart()}}
+  if(cur.trim())lines.push(cur.trim());
+  if(lines.length>maxLines){const keep=lines.slice(0,maxLines);keep[maxLines-1]=keep[maxLines-1].replace(/.{0,2}$/,'…');return keep}
+  return lines;
+}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function blurOf(im){const c=document.createElement('canvas');c.width=27;c.height=48;const x=c.getContext('2d');
+  const s=Math.max(27/im.width,48/im.height);x.drawImage(im,(27-im.width*s)/2,(48-im.height*s)/2,im.width*s,im.height*s);return c}
+function clipSegs(s){
+  const segs=[{k:'hook',text:s.hook,say:s.hook_say}].concat((s.scenes||[]).map(x=>({k:'scene',text:x.text,say:x.say})),[{k:'cta',text:s.cta,say:s.cta_say}]);
+  return segs.filter(x=>x.text||x.say);
+}
+function clipSayAll(s){return clipSegs(s).map(x=>x.say||x.text).join(' ')}
+function clipTimeline(segs,T){
+  const w=segs.map(x=>Math.max(10,String(x.say||x.text||'').length)),sum=w.reduce((a,b)=>a+b,0);let t=0;
+  segs.forEach((x,i)=>{x.t0=t;t+=T*w[i]/sum;x.t1=t});segs[segs.length-1].t1=T+1;return segs;
+}
+function drawClipFrame(ctx,t,T,segs,P){
+  const W=720,H=1280;let i=segs.findIndex(x=>t>=x.t0&&t<x.t1);if(i<0)i=segs.length-1;const sg=segs[i],lp=Math.min(1,(t-sg.t0)/Math.max(.1,sg.t1-sg.t0));
+  const pic=(seg,alpha,p,idx)=>{const im=seg.img;if(!im)return;ctx.globalAlpha=alpha;
+    ctx.imageSmoothingEnabled=true;ctx.drawImage(seg.blur,0,0,W,H);ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(0,0,W,H);
+    const bw=650,bh=820,bx=35,by=190,s=Math.min(bw/im.width,bh/im.height)*(1+.07*p),dw=im.width*s,dh=im.height*s,dx=bx+(bw-dw)/2+(idx%2?1:-1)*16*p,dy=by+(bh-dh)/2-8*p;
+    ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=30;rr(ctx,Math.max(bx-6,dx),Math.max(by-6,dy),Math.min(bw+12,dw),Math.min(bh+12,dh),26);ctx.fillStyle='#fff';ctx.fill();ctx.restore();
+    ctx.save();rr(ctx,Math.max(bx-6,dx),Math.max(by-6,dy),Math.min(bw+12,dw),Math.min(bh+12,dh),26);ctx.clip();ctx.drawImage(im,dx,dy,dw,dh);ctx.restore();ctx.globalAlpha=1};
+  ctx.fillStyle='#111';ctx.fillRect(0,0,W,H);
+  const fade=.35;
+  if(i>0&&t-sg.t0<fade){const pv=segs[i-1];pic(pv,1,1,i-1);pic(sg,(t-sg.t0)/fade,lp,i)}else pic(sg,1,lp,i);
+  // ชื่อร้าน + แถบเวลา
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,W,8);ctx.fillStyle='#f97316';ctx.fillRect(0,0,W*Math.min(1,t/T),8);
+  ctx.font='500 26px Kanit';ctx.fillStyle='rgba(255,255,255,.9)';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('@'+(P.shop||''),28,26);
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  const stroke=(txt,x,y,fill,sw)=>{ctx.lineWidth=sw;ctx.strokeStyle='rgba(0,0,0,.85)';ctx.strokeText(txt,x,y);ctx.fillStyle=fill;ctx.fillText(txt,x,y)};
+  if(sg.k==='hook'){
+    const pop=Math.min(1,(t-sg.t0)/.25),sc=.6+.4*(1-Math.pow(1-pop,3));
+    ctx.save();ctx.translate(W/2,120);ctx.scale(sc,sc);ctx.font='800 60px Kanit';
+    const ls_=wrapLines(ctx,sg.text,620,2),lh=72,bh=ls_.length*lh+34;
+    ctx.fillStyle='#facc15';rr(ctx,-340,-bh/2+lh/2-30,680,bh,24);ctx.fill();
+    ls_.forEach((l,k)=>{ctx.fillStyle='#111';ctx.fillText(l,0,k*lh+5)});ctx.restore();
+  }
+  if(sg.k!=='hook'&&sg.text){
+    ctx.font='700 50px Kanit';const ls_=wrapLines(ctx,sg.text,630,2),lh=64,y0=sg.k==='cta'?1060:1090;
+    const ap=Math.min(1,(t-sg.t0)/.2);ctx.globalAlpha=ap;
+    ctx.fillStyle='rgba(0,0,0,.55)';rr(ctx,24,y0-48,W-48,ls_.length*lh+34,22);ctx.fill();
+    ls_.forEach((l,k)=>stroke(l,W/2,y0+k*lh-12,sg.k==='cta'?'#fde047':'#fff',8));ctx.globalAlpha=1;
+  }
+  if(P.price&&(i>=segs.length-2)){
+    const pu=1+.05*Math.sin(t*7);ctx.save();ctx.translate(590,260);ctx.rotate(-.14);ctx.scale(pu,pu);
+    ctx.fillStyle='#dc2626';ctx.beginPath();ctx.arc(0,0,98,0,7);ctx.fill();ctx.lineWidth=6;ctx.strokeStyle='#fff';ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='600 30px Kanit';ctx.fillText('ราคา',0,-38);
+    const pr=Number(P.price).toLocaleString();ctx.font=`800 ${pr.length>5?44:56}px Kanit`;ctx.fillText('฿'+pr,0,16);ctx.restore();
+  }
+  if(sg.k==='cta'){ctx.font='600 36px Kanit';stroke('🛒 กดตะกร้า · 💬 ทักแชท',W/2,1225,'#fff',7)}
+}
+/* เพลงประกอบเบาๆ สร้างเอง (ไม่ติดลิขสิทธิ์) */
+function clipMusic(ac,out,t0,T){
+  const g=ac.createGain();g.gain.value=.05;g.connect(out);
+  const notes=[[261.6,329.6,392],[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7]],beat=60/104;
+  for(let b=0,t=t0;t<t0+T;b++,t+=beat){
+    const ch=notes[Math.floor(b/4)%4],f=ch[b%3]*(b%2?2:1),o=ac.createOscillator(),e=ac.createGain();
+    o.type='triangle';o.frequency.value=f;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(1,t+.02);e.gain.exponentialRampToValueAtTime(.001,t+beat*.9);
+    o.connect(e);e.connect(g);o.start(t);o.stop(t+beat);
+    if(b%2===0){const k=ac.createOscillator(),ke=ac.createGain();k.frequency.setValueAtTime(110,t);k.frequency.exponentialRampToValueAtTime(40,t+.15);
+      ke.gain.setValueAtTime(1.4,t);ke.gain.exponentialRampToValueAtTime(.001,t+.2);k.connect(ke);ke.connect(g);k.start(t);k.stop(t+.25)}
+  }
+  g.gain.setValueAtTime(.05,t0+T-1);g.gain.linearRampToValueAtTime(0,t0+T);
+}
+function clipMime(){const c=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  if(!window.MediaRecorder)return '';return c.find(m=>MediaRecorder.isTypeSupported(m))||''}
+function clipOverlay(){
+  let ov=$('#clipOv');if(ov)return ov;
+  ov=document.createElement('div');ov.id='clipOv';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(10,10,10,.94);z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;padding:12px';
+  ov.innerHTML=`<div id="clipSt" style="font-size:15px;text-align:center"></div><div id="clipStage" style="height:66vh;aspect-ratio:9/16;max-width:92vw;background:#000;border-radius:14px;overflow:hidden;display:flex"></div>
+    <div class="hint" style="color:#cbd5e1;text-align:center;max-width:420px">เปิดหน้านี้ค้างไว้ระหว่างทำคลิป (ห้ามสลับแอป/ล็อกจอ) — คลิปทำแบบเวลาจริง 20 วิ ใช้เวลา ~20 วิ</div>
+    <div class="row" id="clipBtns" style="max-width:420px;width:100%"><button class="btn" id="clipStop">✖ หยุด</button></div>`;
+  document.body.appendChild(ov);$('#clipStop').onclick=()=>{CLIP_STOP=true;ov.remove()};return ov;
+}
+async function renderClip(c,s,o,st){
+  st=st||(()=>{});
+  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw new Error('เบราว์เซอร์นี้ทำคลิปไม่ได้ ใช้ Chrome บนคอม/Android');
+  try{await Promise.all([document.fonts.load('800 60px Kanit'),document.fonts.load('700 50px Kanit'),document.fonts.load('500 26px Kanit')])}catch(e){}
+  st('📥 โหลดรูปสินค้า...');
+  const ids=[...new Set([c.img_scene,...(c.extraArr||[]),c.img_white,...(c.photosArr||[]).slice(0,3)].filter(Boolean))].slice(0,7);
+  const endId=c.img_frame||c.img_banner||'';
+  const data=await run('getImagesData',[...new Set(ids.concat(endId?[endId]:[]))]);
+  const ims=[];for(const id of ids){if(data[id]){const im=await loadImg(data[id]);if(im)ims.push(im)}}
+  const endIm=endId&&data[endId]?await loadImg(data[endId]):null;
+  if(!ims.length&&!endIm)throw new Error('สินค้านี้ยังไม่มีรูป');
+  if(!ims.length)ims.push(endIm);
+  const segs=clipSegs(s);if(!segs.length)throw new Error('ยังไม่มีบทคลิป');
+  segs.forEach((x,i)=>{x.img=x.k==='cta'&&endIm?endIm:ims[i%ims.length];x.blur=blurOf(x.img)});
+  st('🎙️ ทำเสียงพากย์ ('+o.voice+')...');
+  const AC=window.AudioContext||window.webkitAudioContext,ac=new AC(),dest=ac.createMediaStreamDestination();
+  let buf=null;try{const r=await run('clipVoice',clipSayAll(s),o.voice);buf=pcmBuffer(ac,r.b64,r.rate)}catch(e){toast('ทำเสียงพากย์ไม่สำเร็จ ทำคลิปไม่มีเสียงพากย์แทน: '+errMsg(e),6000)}
+  if(CLIP_STOP){ac.close();throw new Error('หยุดแล้ว')}
+  const T=buf?Math.min(75,buf.duration+.9):Math.max(8,o.sec||20);clipTimeline(segs,buf?buf.duration+.2:T);
+  const cv=document.createElement('canvas');cv.width=720;cv.height=1280;cv.style.cssText='width:100%;height:100%;object-fit:contain';
+  const stage=$('#clipStage');if(stage){stage.innerHTML='';stage.appendChild(cv)}
+  const ctx=cv.getContext('2d'),P={shop:BOOT.shop||c.shop||'',price:c.price};
+  drawClipFrame(ctx,0,T,segs,P);
+  const stream=cv.captureStream(30);dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+  const mime=clipMime(),rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:3000000,audioBitsPerSecond:128000}:{});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  const done=new Promise(r=>rec.onstop=r);
+  let lock=null;try{lock=await navigator.wakeLock.request('screen')}catch(e){}
+  await ac.resume();
+  const mon=ac.createGain();mon.gain.value=o.listen?1:0;mon.connect(ac.destination);
+  rec.start(250);const t0=ac.currentTime+.15;
+  if(buf){const src=ac.createBufferSource();src.buffer=buf;src.connect(dest);src.connect(mon);src.start(t0+.1)}
+  if(o.music){const mg=ac.createGain();mg.connect(dest);mg.connect(mon);clipMusic(ac,mg,t0,T)}
+  await new Promise(res=>{const loop=()=>{const t=ac.currentTime-t0;if(CLIP_STOP||t>=T){res();return}
+      drawClipFrame(ctx,Math.max(0,t),T,segs,P);st('🎬 กำลังตัดต่อ '+Math.floor(Math.max(0,t))+'/'+Math.round(T)+' วิ');
+      document.hidden?setTimeout(loop,40):requestAnimationFrame(loop)};loop()});
+  rec.stop();await done;try{lock&&lock.release()}catch(e){}ac.close();
+  if(CLIP_STOP)throw new Error('หยุดแล้ว');
+  const type=(mime||chunks[0]&&chunks[0].type||'video/webm').split(';')[0];
+  return {blob:new Blob(chunks,{type}),mime:type,T};
+}
+const blobToDataUrl=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
+async function makeClip(id,o,st){
+  o=Object.assign(clipOpt(),o||{});st=st||(()=>{});
+  const c=await run('getProduct',id);
+  let s=o.script||c.clipObj;
+  if(!s||!s.hook||o.newScript){st('✍️ เขียนบทคลิป...');s=await run('clipScript',id,{angle:o.angle,sec:o.sec})}
+  const r=await renderClip(c,s,o,st);
+  st('☁️ บันทึกคลิปลง Drive ('+(r.blob.size/1048576).toFixed(1)+' MB)...');
+  let saved=null;
+  if(r.blob.size<38*1048576){try{saved=await run('saveClip',id,await blobToDataUrl(r.blob),'')}catch(e){toast('บันทึกลง Drive ไม่สำเร็จ ดาวน์โหลดเก็บไว้ก่อน: '+errMsg(e),6000)}}
+  else toast('คลิปใหญ่เกินจะส่งขึ้น Drive ดาวน์โหลดเก็บไว้ได้',5000);
+  return {c,s,r,saved,name:id+'-คลิปขาย.'+(/mp4/.test(r.mime)?'mp4':'webm')};
+}
+function clipDone(res,more){
+  const ov=$('#clipOv');if(!ov)return;const url=URL.createObjectURL(res.r.blob);
+  $('#clipStage').innerHTML=`<video src="${url}" controls autoplay playsinline style="width:100%;height:100%;object-fit:contain"></video>`;
+  $('#clipSt').textContent=(res.saved?'✅ บันทึกคลิปลง Drive แล้ว':'⚠️ ยังไม่ได้บันทึกลง Drive')+' · '+Math.round(res.r.T)+' วิ · '+res.r.mime.replace('video/','');
+  $('#clipBtns').innerHTML=`<a class="btn primary" href="${url}" download="${esc(res.name)}">⬇️ ดาวน์โหลด</a>${res.s.caption?'<button class="btn" id="clipCap">📋 แคปชั่น</button>':''}<button class="btn" id="clipClose">ปิด</button>`;
+  if($('#clipCap'))$('#clipCap').onclick=()=>copyText(res.s.caption);
+  $('#clipClose').onclick=()=>{ov.remove();more&&more()};
+}
+async function clipOne(id,o){
+  CLIP_STOP=false;const ov=clipOverlay(),st=t=>{const e=$('#clipSt');if(e)e.textContent=t};
+  try{const res=await makeClip(id,Object.assign({listen:true},o||{}),st);clipDone(res,()=>{if(CUR&&CUR.id===id)openDetail(id);if($('#v-hub').classList.contains('on'))loadHub()})}
+  catch(e){if(!CLIP_STOP)toast(errMsg(e),6000);ov.remove()}
+}
+async function clipBatch(ids,o){
+  ids=[...new Set(ids)];if(!ids.length)return;CLIP_STOP=false;clipOverlay();let ok=0;
+  for(let k=0;k<ids.length&&!CLIP_STOP;k++){
+    const st=t=>{const e=$('#clipSt');if(e)e.textContent=`คลิป ${k+1}/${ids.length} · ${ids[k]} — ${t}`};
+    try{const r=await makeClip(ids[k],o,st);if(r.saved)ok++;else{const a=document.createElement('a');a.href=URL.createObjectURL(r.r.blob);a.download=r.name;a.click()}}
+    catch(e){if(CLIP_STOP)break;toast(ids[k]+': '+errMsg(e),5000)}
+  }
+  const ov=$('#clipOv');if(ov)ov.remove();
+  toast(`🎬 ทำคลิปเสร็จ ${ok}/${ids.length} คลิป (อยู่ในโฟลเดอร์สินค้าแต่ละชิ้นบน Drive)`,6000);loadList();
+}
+/* ---------- การ์ดคลิปในหน้าตรวจสินค้า ---------- */
+function scriptToText(s){if(!s)return '';return ['ฮุก: '+s.hook+' | '+s.hook_say].concat((s.scenes||[]).map(x=>'ฉาก: '+x.text+' | '+x.say),['ปิด: '+s.cta+' | '+s.cta_say]).join('\n')}
+function textToScript(t,base){
+  const s=Object.assign({},base||{},{scenes:[]});
+  String(t||'').split('\n').map(l=>l.trim()).filter(Boolean).forEach(l=>{const m=l.match(/^(ฮุก|ฉาก|ปิด)\s*[:：]\s*(.*)$/);const body=m?m[2]:l,[tx,sy]=body.split('|').map(x=>(x||'').trim());
+    const k=m?m[1]:'ฉาก';if(k==='ฮุก'){s.hook=tx;s.hook_say=sy||tx}else if(k==='ปิด'){s.cta=tx;s.cta_say=sy||tx}else s.scenes.push({text:tx,say:sy||tx})});
+  return s;
+}
+function clipCardHtml(c){
+  const o=clipOpt(),s=c.clipObj;
+  return `<div class="card" id="clipCard"><div class="lbl">🎬 คลิปขาย TikTok / Reels / Shorts <small>แนวตั้ง 9:16 · ทำในเครื่องฟรี</small></div>
+    ${c.clip_file?`<div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:8px"><iframe src="https://drive.google.com/file/d/${esc(c.clip_file)}/preview" style="width:42%;aspect-ratio:9/16;border:0;border-radius:12px;background:#000" allow="autoplay"></iframe>
+      <div style="flex:1"><div class="hint">สถานะ: <b>${esc(c.clip_q||'มีคลิปแล้ว')}</b></div><a class="btn sm" style="margin-top:6px" target="_blank" href="https://drive.google.com/file/d/${esc(c.clip_file)}/view">↗ เปิดใน Drive</a>
+      <button class="btn sm ok" id="clPosted" style="margin-top:6px">✅ ลงคลิปแล้ว</button></div></div>`:''}
+    <div class="row"><div><div class="lbl">เสียงพากย์</div><select id="clVoice">${VOICES.map(([v,l])=>`<option value="${v}" ${v===o.voice?'selected':''}>${v} · ${l}</option>`).join('')}</select></div>
+      <button class="btn sm" id="clHear" style="flex:0 0 auto;margin-top:30px">🔊 ฟัง</button></div>
+    <div class="row"><div><div class="lbl">แนวฮุก</div><select id="clAngle">${ANGLES.map(([v,l])=>`<option value="${v}" ${v===o.angle?'selected':''}>${l}</option>`).join('')}</select></div>
+      <div style="flex:0 0 96px"><div class="lbl">ยาว (วิ)</div><input type="number" id="clSec" value="${o.sec}" min="8" max="60"></div></div>
+    <label class="sw"><input type="checkbox" id="clMusic" ${o.music?'checked':''}><span>ใส่เพลงประกอบเบาๆ (สร้างเอง ไม่ติดลิขสิทธิ์)</span></label>
+    <div class="lbl">บทคลิป <small>บรรทัดละฉาก: ข้อความบนจอ | เสียงพากย์</small></div>
+    <textarea id="clScript" style="min-height:150px" placeholder="กด ✍️ ให้ AI เขียนบท">${esc(scriptToText(s))}</textarea>
+    <div class="lbl">แคปชั่นโพสต์คลิป <button class="btn sm" id="clCapCopy" style="float:right">📋</button></div>
+    <textarea id="clCap" style="min-height:70px">${esc(s&&s.caption||'')}</textarea>
+    <div class="row" style="margin-top:10px"><button class="btn" id="clWrite">✍️ ให้ AI เขียนบทใหม่</button><button class="btn" id="clSave">💾 บันทึกบท</button></div>
+    <button class="btn primary xl" id="clMake" style="margin-top:8px">🎬 ${c.clip_file?'ทำคลิปใหม่':'ทำคลิปเลย'}</button>
+    <div class="hint">ใช้ Chrome บนคอม/Android ได้ดีสุด · ระหว่างทำต้องเปิดหน้าจอค้างไว้ · คลิปเก็บในโฟลเดอร์สินค้าบน Drive</div></div>`;
+}
+function bindClip(){
+  if(!$('#clipCard'))return;
+  const cur=()=>({voice:$('#clVoice').value,angle:$('#clAngle').value,sec:+$('#clSec').value||20,music:$('#clMusic').checked});
+  $('#clVoice').onchange=()=>ls('clipVoice',$('#clVoice').value);$('#clAngle').onchange=()=>ls('clipAngle',$('#clAngle').value);
+  $('#clSec').onchange=()=>ls('clipSec',$('#clSec').value);$('#clMusic').onchange=()=>ls('clipMusic',$('#clMusic').checked?'1':'0');
+  $('#clHear').onclick=()=>playVoiceSample($('#clVoice').value,$('#clHear'));
+  $('#clCapCopy').onclick=()=>copyText($('#clCap').value);
+  const script=()=>{const s=textToScript($('#clScript').value,CUR.clipObj||{});s.caption=$('#clCap').value;return s};
+  $('#clWrite').onclick=async()=>{const b=$('#clWrite'),o=cur();b.disabled=true;b.innerHTML='<span class="spin"></span> กำลังเขียน...';
+    try{const s=await run('clipScript',CUR.id,{angle:o.angle,sec:o.sec});CUR.clipObj=s;$('#clScript').value=scriptToText(s);$('#clCap').value=s.caption||'';toast('เขียนบทใหม่แล้ว ('+s.angle+')')}catch(e){toast(errMsg(e),5000)}
+    b.disabled=false;b.textContent='✍️ ให้ AI เขียนบทใหม่'};
+  $('#clSave').onclick=async()=>{try{const s=script();await run('updateProduct',CUR.id,{clip_json:JSON.stringify(s)});CUR.clipObj=s;toast('บันทึกบทแล้ว')}catch(e){toast(errMsg(e),5000)}};
+  $('#clMake').onclick=async()=>{const s=$('#clScript').value.trim()?script():null;
+    if(s){try{await run('updateProduct',CUR.id,{clip_json:JSON.stringify(s)})}catch(e){}}
+    clipOne(CUR.id,Object.assign(cur(),{script:s&&s.hook?s:null}))};
+  if($('#clPosted'))$('#clPosted').onclick=async()=>{try{await run('setClipQ',[CUR.id],'ลงแล้ว '+bkk().slice(8,10)+'/'+bkk().slice(5,7));toast('บันทึกว่าลงคลิปแล้ว');openDetail(CUR.id)}catch(e){toast(errMsg(e),4000)}};
+}
+
+/* =================== 🛰️ ศูนย์ควบคุม: ระบบกลางส่งงานต่อระหว่างตำแหน่ง =================== */
+const isCutFail=p=>/ตัดพื้นหลังไม่ผ่าน/.test(String(p.error||''));
+const HUB=[
+  {k:'cap',ic:'📷',n:'พนักงานถ่ายรูป',who:'คน',d:'ถ่ายรูป + ใส่ข้อมูล → ส่งให้นักเขียน',f:p=>String(p.created||'').slice(0,10)===todayStr(),lbl:'วันนี้',done:true},
+  {k:'writer',ic:'✍️',n:'นักเขียน AI',who:'Gemini',d:'อ่านรูป ตั้งชื่อ SEO เขียนรายละเอียด 3 ร้าน',f:p=>p.status==='รอ AI'||p.status==='AI กำลังทำ'||p.status==='ผิดพลาด'},
+  {k:'price',ic:'🔎',n:'นักสืบราคา',who:'Gemini + Lens',d:'ค้นประกาศขายจริงด้วยรูป + ชื่อ',f:p=>p.pp},
+  {k:'photo',ic:'📸',n:'ช่างภาพ',who:'ตัดพื้นในเครื่อง',d:'ตัดพื้นหลัง ทำรูปพื้นขาว',f:p=>isCutFail(p)||(p.status==='รอตรวจ'&&!p.imgs.w)},
+  {k:'graphic',ic:'🎨',n:'กราฟิก',who:'ส่วนเสริม ChatGPT/Gemini',d:'แก้รูป ทำฉาก กรอบเพจ ป้ายขาย',f:p=>!!p.q},
+  {k:'review',ic:'👀',n:'คุณตรวจ + อนุมัติ',who:'คน',d:'ดูชื่อ ราคา รูป แล้วกดอนุมัติ',f:p=>p.status==='รอตรวจ'},
+  {k:'editor',ic:'🎬',n:'นักตัดต่อ',who:'Gemini TTS + เครื่องนี้',d:'เขียนบท ฮุก เสียงพากย์ ตัดต่อคลิป 9:16',f:p=>['รอตรวจ','อนุมัติแล้ว','ส่งออกแล้ว'].includes(p.status)&&p.cl!=='file'},
+  {k:'poster',ic:'📲',n:'แอดมินลงคลิป',who:'คน (ตั้งเวลา เร็วๆ นี้)',d:'ลง TikTok / Reels / เพจ',f:p=>/^รอลงคลิป/.test(p.cq||'')},
+  {k:'shop',ic:'🏪',n:'แอดมินร้าน',who:'ไฟล์ Mass Upload',d:'ส่งออก Shopee / Lazada / TikTok Shop',f:p=>p.status==='อนุมัติแล้ว'},
+  {k:'analyst',ic:'📊',n:'นักวิเคราะห์',who:'เร็วๆ นี้',d:'ดูยอดขาย → ตัวไหนขายดีทำคลิปเพิ่ม',f:()=>false,soon:true}
+];
+const STAGE_IC={writer:'✍️',price:'🔎',photo:'📸',graphic:'🎨',review:'👀',editor:'🎬',poster:'📲',shop:'🏪',analyst:'📊'};
+let HUB_OPEN='',HUB_T=null,HUB_BUSY=false;
+function hubCss(){if($('#hubCss'))return;const st=document.createElement('style');st.id='hubCss';st.textContent=`
+.hn{background:#fff;border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 1px 3px rgba(0,0,0,.06);cursor:pointer;border:2px solid transparent;position:relative}
+.hn .ic{font-size:28px;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#f1f5f9;flex:0 0 48px}
+.hn.busy .ic{background:#ffedd5;animation:hp 1.6s ease-in-out infinite}.hn.busy{border-color:#fdba74}
+.hn.idle .ic{background:#dcfce7}.hn.soon{opacity:.55}
+.hn .nm{font-weight:600}.hn .who{font-size:12px;color:var(--mute)}.hn .ds{font-size:12.5px;color:var(--mute)}
+.hn .ct{margin-left:auto;text-align:right;font-weight:700;font-size:22px;color:var(--brand);min-width:56px}.hn .ct small{display:block;font-size:11px;font-weight:400;color:var(--mute)}
+.hn.idle .ct{color:#16a34a}
+.hl{height:26px;width:4px;margin:0 0 0 36px;border-radius:2px;background:#e2e8f0;position:relative;overflow:hidden}
+.hl.on{background:repeating-linear-gradient(180deg,#f97316 0 6px,transparent 6px 12px);background-size:4px 24px;animation:hf .6s linear infinite}
+@keyframes hf{to{background-position:0 24px}}@keyframes hp{50%{box-shadow:0 0 0 8px rgba(249,115,22,.18)}}
+.hbox{background:#fff;border-radius:0 0 14px 14px;margin:-8px 4px 0;padding:14px 10px 8px;box-shadow:inset 0 1px 0 #eee}
+.hit{display:flex;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid #f1f5f9;font-size:14px;cursor:pointer}.hit img{width:40px;height:40px;border-radius:8px;object-fit:cover;background:#eee}
+.lg{font-size:13px;padding:6px 0;border-bottom:1px solid #f1f5f9;display:flex;gap:8px}.lg b{flex:0 0 auto}`;document.head.appendChild(st)}
+function ensureHubView(){
+  if($('#v-hub'))return;hubCss();
+  const sec=document.createElement('section');sec.className='view';sec.id='v-hub';
+  sec.innerHTML=`<div class="card"><div class="lbl">🛰️ ศูนย์ควบคุม <small>ระบบกลางส่งงานต่อระหว่างตำแหน่งอัตโนมัติ</small></div>
+    <div class="hint" id="hubSum"></div>
+    <label class="sw"><input type="checkbox" id="hubAuto"><span>⚙️ ให้เครื่องนี้ช่วยทำงานอัตโนมัติ (ทำกรอบ+ป้ายจากรูป AI และตัดต่อคลิปสินค้าที่อนุมัติแล้ว) — เปิดหน้านี้ค้างไว้</span></label>
+    <div class="hint" id="hubAutoSt"></div></div>
+    <div id="hubFlow"></div>
+    <div class="card" style="margin-top:12px"><div class="lbl">📜 บันทึกการส่งงาน <button class="btn sm" id="hubLogR" style="float:right">🔄</button></div><div id="hubLog"><span class="spin"></span></div></div>`;
+  $('main').appendChild(sec);
+  const nav=document.querySelector('nav'),b=document.createElement('button');b.dataset.v='hub';b.innerHTML='<b>🛰️</b><span>ศูนย์</span>';nav.insertBefore(b,nav.children[2]);
+  b.onclick=()=>show('hub');
+  $('#hubAuto').checked=ls('hubAuto')==='1';
+  $('#hubAuto').onchange=()=>{ls('hubAuto',$('#hubAuto').checked?'1':'0');hubTick()};
+  $('#hubLogR').onclick=loadHubLog;
+}
+async function loadHub(){
+  ensureHubView();
+  try{LIST=await run('listProducts')}catch(e){toast(errMsg(e),4000)}
+  renderHub();loadHubLog();
+}
+async function loadHubLog(){
+  try{const L=await run('hubLog',30);$('#hubLog').innerHTML=L.length?L.map(x=>`<div class="lg"><b>${STAGE_IC[x.s]||'•'}</b><span style="flex:1">${esc(x.m)}${x.id?` <a href="#" data-id="${esc(x.id.split(',')[0])}" class="lgid">${esc(x.id.slice(0,30))}</a>`:''}</span><small style="color:var(--mute)">${esc(String(x.t).slice(5))}</small></div>`).join(''):'<div class="hint">ยังไม่มีการส่งงาน (บันทึกจะเริ่มเมื่อมีงานผ่านระบบหลังอัปเดตนี้)</div>';
+    $$('.lgid').forEach(a=>a.onclick=e=>{e.preventDefault();openDetail(a.dataset.id)})}
+  catch(e){$('#hubLog').innerHTML='<div class="hint">'+esc(errMsg(e))+' — อัปเดต Code.gs แล้ว Deploy เวอร์ชันใหม่</div>'}
+}
+function renderHub(){
+  const L=LIST.filter(p=>p.status!=='รวมแล้ว');let total=0;
+  const nodes=HUB.map(h=>{const items=L.filter(h.f);if(!h.done&&!h.soon)total+=items.length;return Object.assign({items},h)});
+  $('#hubSum').textContent=`สินค้าทั้งหมด ${L.length} · งานค้างในระบบ ${total} · อัปเดต ${bkk().slice(11,16)}`;
+  $('#hubFlow').innerHTML=nodes.map((h,i)=>{const n=h.items.length,busy=!h.done&&!h.soon&&n>0;
+    return `${i?`<div class="hl ${busy?'on':''}"></div>`:''}<div class="hn ${h.soon?'soon':busy?'busy':'idle'}" data-k="${h.k}"><div class="ic">${h.ic}</div>
+      <div style="flex:1;min-width:0"><div class="nm">${h.n} <span class="who">· ${esc(h.who)}</span></div><div class="ds">${h.d}</div></div>
+      <div class="ct">${h.soon?'–':n}<small>${h.soon?'เร็วๆ นี้':h.lbl||(n?'รอทำ':'ว่าง ✓')}</small></div></div>
+      ${HUB_OPEN===h.k?hubBox(h):''}`}).join('');
+  $$('.hn').forEach(e=>e.onclick=()=>{HUB_OPEN=HUB_OPEN===e.dataset.k?'':e.dataset.k;renderHub()});
+  $$('.hit').forEach(e=>e.onclick=()=>openDetail(e.dataset.id));
+  bindHubActs(nodes);
+}
+function hubBox(h){
+  const acts={writer:'<button class="btn sm primary" data-a="writer">🤖 ให้ AI ทำที่ค้างตอนนี้</button>',
+    photo:'<button class="btn sm" data-a="photo">📋 เปิดรายการตัดพื้นไม่ผ่าน</button>',
+    graphic:'<button class="btn sm primary" data-a="graphic">🖼 ทำกรอบ+ป้ายจากรูป AI</button> <span class="hint">รายการ "รอแก้รูป" → เปิด ChatGPT/Gemini แล้วกดในส่วนเสริม</span>',
+    review:'<button class="btn sm primary" data-a="review">👀 ตรวจชิ้นแรก</button>',
+    editor:'<button class="btn sm primary" data-a="editor">🎬 ทำคลิปทั้งหมด</button> <button class="btn sm" data-a="editorOk">🎬 เฉพาะที่อนุมัติแล้ว</button>',
+    poster:'<button class="btn sm ok" data-a="posted">✅ ลงครบแล้วทั้งหมด</button>',
+    shop:'<button class="btn sm primary" data-a="shop">📤 ไปหน้าส่งออก</button>'}[h.k]||'';
+  const its=h.items.slice(0,30);
+  return `<div class="hbox">${acts?`<div style="margin-bottom:6px">${acts}</div>`:''}${its.map(p=>`<div class="hit" data-id="${esc(p.id)}"><img src="${img(p.thumb,100)}" loading="lazy"><div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name||p.title||p.id)}</div><small style="color:var(--mute)">${esc(h.k==='poster'?p.cq:h.k==='graphic'?p.q:p.status)}${h.k==='editor'&&p.cl==='script'?' · มีบท':''}</small></div>`).join('')||'<div class="hint">ไม่มีงานค้าง ✓</div>'}${h.items.length>30?`<div class="hint">และอีก ${h.items.length-30} รายการ</div>`:''}</div>`;
+}
+function bindHubActs(nodes){
+  const N=k=>nodes.find(x=>x.k===k).items;
+  $$('.hbox [data-a]').forEach(b=>b.onclick=async ev=>{ev.stopPropagation();const a=b.dataset.a;
+    if(a==='writer'){show('list');$('#btnRunAll').click()}
+    else if(a==='photo'){FILTER='CUTFAIL';show('list')}
+    else if(a==='graphic'){b.disabled=true;await finishAiFrames(N('graphic').filter(p=>/^รอทำกรอบ/.test(p.q)),b);loadHub()}
+    else if(a==='review'){const p=N('review')[0];if(p)openDetail(p.id)}
+    else if(a==='editor')clipBatch(N('editor').map(p=>p.id));
+    else if(a==='editorOk')clipBatch(N('editor').filter(p=>p.status!=='รอตรวจ').map(p=>p.id));
+    else if(a==='posted'){const ids=N('poster').map(p=>p.id);if(!ids.length||!confirm('บันทึกว่าลงคลิปแล้ว '+ids.length+' คลิป?'))return;await run('setClipQ',ids,'ลงแล้ว '+bkk().slice(8,10)+'/'+bkk().slice(5,7));loadHub()}
+    else if(a==='shop')show('exp');
+  });
+}
+async function finishAiFrames(fin,bt){
+  let k=0;for(const it of fin){if(bt)bt.innerHTML=`<span class="spin"></span> ${++k}/${fin.length}`;
+    try{CUR=await run('getProduct',it.id);ORDER=String(CUR.img_order||'').split(',').filter(Boolean);if(CUR.img_white)await useAsBase(CUR.img_white);await run('setAiQueue',[it.id],false)}catch(e){toast(it.id+': '+errMsg(e),5000)}}
+  if(fin.length)toast('✅ ทำกรอบเพจ + ป้ายขายจากรูป AI ครบแล้ว',4000);
+}
+/* เครื่องนี้เป็น "พนักงานประจำศูนย์": ทุก 1 นาที ดูงานที่ต้องใช้เครื่อง (ทำกรอบ/ตัดต่อคลิป) แล้วทำทีละชิ้น */
+async function hubTick(){
+  clearTimeout(HUB_T);const onHub=$('#v-hub')&&$('#v-hub').classList.contains('on');
+  if(onHub&&!HUB_BUSY&&!$('#clipOv')&&$('#detail').classList.contains('hidden')){
+    try{LIST=await run('listProducts');renderHub()}catch(e){}
+    if($('#hubAuto').checked&&!document.hidden){
+      const fin=LIST.filter(p=>/^รอทำกรอบ/.test(p.q||'')),cl=LIST.filter(p=>(p.status==='อนุมัติแล้ว'||p.status==='ส่งออกแล้ว')&&p.cl==='script');
+      HUB_BUSY=true;
+      try{
+        if(fin.length){$('#hubAutoSt').textContent='🎨 กำลังทำกรอบ+ป้าย '+fin[0].id;await finishAiFrames([fin[0]])}
+        else if(cl.length){$('#hubAutoSt').textContent='🎬 กำลังตัดต่อคลิป '+cl[0].id+' (เหลือ '+cl.length+')';await clipBatch([cl[0].id])}
+        else $('#hubAutoSt').textContent='✓ ไม่มีงานที่ต้องใช้เครื่อง — รอบถัดไปใน 1 นาที (งาน AI ทำบนเซิร์ฟเวอร์ทุก 5 นาที)';
+      }catch(e){$('#hubAutoSt').textContent='⚠️ '+errMsg(e)}
+      HUB_BUSY=false;if(fin.length||cl.length){loadHub();HUB_T=setTimeout(hubTick,3000);return}
+    }else if($('#hubAutoSt'))$('#hubAutoSt').textContent='';
+  }
+  HUB_T=setTimeout(hubTick,onHub?60000:120000);
+}
+ensureHubView();
+{const _show=show;show=function(v){_show(v);if(v==='hub'){loadHub();clearTimeout(HUB_T);HUB_T=setTimeout(hubTick,60000)}}}
 </script>
 </body>
 </html>
