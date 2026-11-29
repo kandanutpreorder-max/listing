@@ -196,6 +196,7 @@ a{color:var(--brand)}a.btn{text-decoration:none}
       <button class="btn" id="btnReload" style="flex:0 0 52px">🔄</button>
     </div>
     <div class="hint" id="runInfo"></div>
+    <button class="btn" id="btnLive" style="width:100%;margin-top:10px;background:#dc2626;color:#fff">🔴 โหมดไลฟ์: โชว์สินค้า + ราคาตลาด (เรียงตามรายการด้านล่าง)</button>
     <button class="btn" id="btnReimg" style="width:100%;margin-top:10px">♻️ ทำรูปใหม่ด้วยสไตล์ล่าสุด (รายการรอตรวจ)</button>
     <button class="btn" id="btnNight" style="width:100%;margin-top:10px;background:#1e1b4b;color:#fff">🌙 โหมดทำงานทั้งคืน (ข้อความ + รูป อัตโนมัติ)</button>
   </div>
@@ -830,9 +831,9 @@ setInterval(async()=>{if(!CUR||$('#detail').classList.contains('hidden')||!(CUR.
   try{const p=await run('getProduct',CUR.id);if(p.status!==CUR.status||JSON.stringify(p.priceRef)!==JSON.stringify(CUR.priceRef)){CUR=p;initOrder();renderDetail();ensureImages()}}catch(e){}},8000);
 
 /* ราคาจากส่วนเสริม (Shopee/Lazada) มาถึง → อัปเดตเฉพาะราคาโดยไม่ลบสิ่งที่กำลังแก้ */
-setInterval(async()=>{const r=CUR&&CUR.priceRef;if(!r||!(r.scout_req||r.scout_try)||$('#detail').classList.contains('hidden')||MAKING)return;
-  try{const p=await run('getProduct',CUR.id);const n=p.priceRef||{};if(n.scout&&(!r.scout||n.scout.ts!==r.scout.ts)){const keep=gather();CUR=p;renderDetail();restore(keep);
-    const pi=$('[data-k=price]');if(pi&&!pi.value&&p.price)pi.value=p.price;toast('💰 ได้ราคาจาก Shopee/Lazada แล้ว'+(n.suggested_thb?' แนะนำ ฿'+n.suggested_thb:''),5000)}}catch(e){}},20000);
+setInterval(async()=>{const r=CUR&&CUR.priceRef;if(!r||!(r.scout_req||r.scout_try||r.ev_req||r.ev_try)||$('#detail').classList.contains('hidden')||MAKING)return;
+  try{const p=await run('getProduct',CUR.id);const n=p.priceRef||{};if((n.scout&&(!r.scout||n.scout.ts!==r.scout.ts))||(n.ev&&(!r.ev||n.ev.ts!==r.ev.ts))){const keep=gather();CUR=p;renderDetail();restore(keep);
+    const pi=$('[data-k=price]');if(pi&&!pi.value&&p.price)pi.value=p.price;toast('💰 ได้ราคาอ้างอิงใหม่แล้ว'+(n.suggested_thb?' แนะนำ ฿'+n.suggested_thb:''),5000)}}catch(e){}},20000);
 
 /* =================== หน้าตรวจ/แก้ =================== */
 let CUR=null, ORDER=[], PTAB='shopee'; const IMGCACHE={};
@@ -979,7 +980,7 @@ function priceRefHtml(r,c){
     <a class="btn sm" target="_blank" href="https://www.lazada.co.th/catalog/?q=${enc(name)}">🔵 Lazada</a>
     <a class="btn sm" target="_blank" href="https://www.google.com/search?tbm=shop&gl=th&hl=th&q=${enc(name)}">🛒 Google</a>
     <a class="btn sm" target="_blank" href="https://jp.mercari.com/search?keyword=${enc(name)}">🇯🇵 Mercari</a></div>`;
-  const refresh=`<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm primary" id="refPrice">🔄 ค้นราคาใหม่ (ประกาศขายตอนนี้)</button><button class="btn sm" id="scoutPrice">🛒 ให้ส่วนเสริมค้นใน Shopee/Lazada</button></div>`;
+  const refresh=`<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm primary" id="refPrice">🔄 ค้นราคาใหม่ (ประกาศขายตอนนี้)</button><button class="btn sm" id="scoutPrice">🛒 ให้ส่วนเสริมค้นใน Shopee/Lazada</button><button class="btn sm" id="evPrice">📸 ให้ AI ค้นด้วยรูป + แคปหลักฐาน</button><button class="btn sm" id="liveShow" style="background:#dc2626;color:#fff">🔴 โชว์ในไลฟ์</button></div>`;
   if(!r)return `<div class="note">💰 ยังไม่มีราคาอ้างอิง ${refresh}${shotBoxHtml()}${links}</div>`;
   if(r.mode==='pending')return `<div class="note">💰 <span class="spin"></span> กำลังค้นราคาตลาดจาก Shopee / Lazada / TikTok / มือสอง… (ตรวจข้อมูลอื่นไปก่อนได้ ราคาจะขึ้นเอง)${shotBoxHtml()}${links}</div>`;
   const why=r.debug&&!(r.n>0)?(r.debug.finish==='MAX_TOKENS'?'AI ตอบไม่จบ':!r.debug.web?'AI ไม่ได้ค้น Google รอบนี้':'ค้นเจอเว็บ '+r.debug.web+' แห่ง แต่ไม่มีราคาชัดเจน'):'';
@@ -989,6 +990,7 @@ function priceRefHtml(r,c){
     ${top||'ยังไม่เจอราคาชัดเจน'}
     ${has('suggested_thb')?`<br>แนะนำตั้ง <b>${baht(r.suggested_thb)}</b> <button class="btn sm" id="usePrice" data-v="${Math.round(r.suggested_thb)}" style="margin-left:6px">ใช้ราคานี้</button>`:''}
     ${r.auto_set?`<div class="hint" style="color:#15803d">✅ ใส่ราคาแนะนำในช่องราคาขายให้แล้ว (แก้ได้ก่อนอนุมัติ)</div>`:''}
+    ${r.ev?`<div class="hint">📸 AI ค้นด้วยรูปแล้วแคปหน้าเว็บ ${r.ev.shots||0} หน้า · ${new Date(r.ev.ts).toLocaleString('th-TH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div>`:r.ev_req||r.ev_try?`<div class="hint">📸 รอส่วนเสริม Chrome ค้นด้วยรูป + แคปหลักฐาน (ภายใน ~4 นาทีถ้าเปิด Chrome ไว้)</div>`:''}
     ${r.scout?`<div class="hint">🛒 ค้นจริงใน Shopee/Lazada: เจอ ${r.scout.raw||0} ประกาศ → ชนิดเดียวกัน ${r.scout.n||0} · ${new Date(r.scout.ts).toLocaleString('th-TH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${r.scout.q?` · คำค้น “${esc(r.scout.q)}”`:''}</div>`:r.scout_req||r.scout_try?`<div class="hint">🛒 รอส่วนเสริม Chrome ค้นใน Shopee/Lazada (ภายใน ~3 นาทีถ้าเปิด Chrome ไว้)</div>`:''}
     ${r.by?`<div class="hint">🔎 ค้นด้วย: ${esc(r.by)}${r.identified?` · AI อ่านจากรูปได้ว่า <b>${esc(r.identified)}</b>`:''}</div>`:''}
     ${r.lens&&(r.lens.titles||[]).length?`<div class="hint">📷 Google Lens เจอภาพคล้าย ${r.lens.n||0} รายการ เช่น ${r.lens.titles.map(esc).join(' · ')}</div>`:''}${r.lens&&r.lens.err?`<div class="hint">📷 Google Lens: ${esc(r.lens.err)}</div>`:''}
@@ -1140,6 +1142,8 @@ function bindDetail(){
   if($('#shotFile'))$('#shotFile').onchange=async e=>{for(const f of e.target.files)await addShot(f);e.target.value=''};
   if($('#lensGo'))$('#lensGo').onclick=lensSearch;
   if(SHOTS.length)renderShots();
+  if($('#evPrice'))$('#evPrice').onclick=async()=>{const b=$('#evPrice'),keep=gather();b.disabled=true;try{CUR=await run('requestEvidence',CUR.id);renderDetail();restore(keep);toast('ส่งให้ส่วนเสริมแล้ว — Chrome ที่ลงส่วนเสริมจะค้นด้วยรูปแล้วแคปหน้าเว็บที่ขายให้ใน ~4 นาที (กดปุ่มส่วนเสริม → ค้นตอนนี้เลย เพื่อให้เร็วขึ้น)',7000)}catch(e){toast(errMsg(e),5000);b.disabled=false}};
+  if($('#liveShow'))$('#liveShow').onclick=()=>openLiveShow(CUR.id);
   if($('#scoutPrice'))$('#scoutPrice').onclick=async()=>{const b=$('#scoutPrice'),keep=gather();b.disabled=true;try{CUR=await run('requestScout',CUR.id);renderDetail();restore(keep);toast('ส่งให้ส่วนเสริมค้นแล้ว — เปิด Chrome ที่ลงส่วนเสริมไว้ ผลจะขึ้นใน ~3 นาที (กดปุ่มส่วนเสริม → ค้นตอนนี้เลย เพื่อให้เร็วขึ้น)',6000)}catch(e){toast(errMsg(e),5000);b.disabled=false}};
   if($('#usePrice'))$('#usePrice').onclick=()=>{$('[data-k=price]').value=$('#usePrice').dataset.v;toast('ใส่ราคาแล้ว อย่าลืมกดบันทึก')};
   $$('.prCopy').forEach(b=>b.onclick=async()=>{const t=$(`.pr[data-i="${b.dataset.i}"]`).value;
@@ -2468,6 +2472,53 @@ async function hubTick(){
 setTimeout(hubTick,8000);   // เปิดแอปค้างไว้ + ติ๊กช่วยทำงาน → ทำกรอบ+ป้ายจากรูป AI ให้เองทุกหน้า
 ensureHubView();
 {const _show=show;show=function(v){_show(v);if(v==='hub'){loadHub();clearTimeout(HUB_T);HUB_T=setTimeout(hubTick,60000)}}}
+
+/* =================== 🔴 โหมดไลฟ์: โชว์สินค้า + หลักฐานราคาตลาด =================== */
+let LV=null;
+function liveCss(){if($('#lvCss'))return;const st=document.createElement('style');st.id='lvCss';st.textContent=`
+#live{position:fixed;inset:0;background:#0b0b0f;color:#fff;z-index:70;display:flex;flex-direction:column;font-family:Kanit,sans-serif}
+#live .lt{display:flex;align-items:center;gap:12px;padding:10px 16px;background:#7f1d1d}#live .lt b{font-size:clamp(18px,2.4vw,34px);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#live .lm{flex:1;display:flex;gap:12px;padding:12px;min-height:0}#live .lp,#live .le{background:#16161d;border-radius:16px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#live .lp{flex:4}#live .le{flex:6}#live .lp img{flex:1;min-height:0;object-fit:contain;background:#fff;width:100%}
+#live .le img{flex:1;min-height:0;object-fit:contain;object-position:top;width:100%;background:#fff}
+#live .cap{padding:8px 12px;font-size:clamp(14px,1.6vw,24px);background:#1f2937}#live .lth{display:flex;gap:6px;padding:6px;overflow:auto}#live .lth img{width:64px;height:48px;object-fit:cover;object-position:top;border-radius:6px;opacity:.55;cursor:pointer;flex:0 0 auto;background:#fff}#live .lth img.on{opacity:1;outline:3px solid #facc15}
+#live .lb{display:flex;align-items:center;gap:16px;padding:10px 16px;background:#111827;flex-wrap:wrap}#live .mk{flex:1;font-size:clamp(16px,2vw,30px)}#live .mk span{display:inline-block;margin-right:14px}
+#live .pr{background:#dc2626;border-radius:14px;padding:6px 18px;font-size:clamp(26px,4vw,60px);font-weight:800;cursor:pointer}
+#live .nb{background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:10px;padding:8px 14px;font:inherit;font-size:18px;cursor:pointer}
+@media (max-width:700px){#live .lm{flex-direction:column}}`;document.head.appendChild(st)}
+function liveIds(){const ids=[...$$('#list .pcard')].map(e=>e.dataset.id);return ids.length?ids:LIST.map(p=>p.id)}
+async function openLiveShow(id,ids){
+  liveCss();LV={ids:ids||liveIds(),i:0,ev:0,t:null};LV.i=Math.max(0,LV.ids.indexOf(id));if(LV.ids.indexOf(id)<0)LV.ids.unshift(id);
+  let el=$('#live');if(!el){el=document.createElement('div');el.id='live';document.body.appendChild(el)}
+  try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}
+  await liveLoad();
+}
+async function liveLoad(){
+  const el=$('#live'),id=LV.ids[LV.i];el.innerHTML='<div style="margin:auto"><span class="spin"></span> กำลังโหลด '+esc(id)+'...</div>';
+  let p;try{p=await run('getProduct',id)}catch(e){el.innerHTML='<div style="margin:auto">'+esc(errMsg(e))+' <button class="nb" onclick="closeLive()">ปิด</button></div>';return}
+  LV.p=p;LV.ev=0;const r=p.priceRef||{},shots=(r.shots||[]).slice().reverse(),meta=r.shot_meta||{};
+  const L=(r.listings||[]);
+  const capOf=fid=>{const m=meta[fid]||{};let host='';try{host=m.url?new URL(m.url).hostname.replace(/^www\./,''):''}catch(e){}
+    const its=L.filter(x=>m.url&&x.url===m.url);const it=its[0];
+    return (host?'🌐 '+host:'📸 รูปแคป')+(it?` · ${esc(it.orig||baht(it.price_thb))}${it.orig&&!/THB/.test(it.orig)?' ≈ '+baht(it.price_thb):''}${it.used?' · มือสอง':''}`:'')};
+  const main=p.img_white||(p.photosArr||[])[0]||'';
+  const mk=[];if(Number(r.jp_thb)>0)mk.push(`🇯🇵 ญี่ปุ่น ~${baht(r.jp_thb)}`);if(Number(r.used_low_thb)>0)mk.push(`มือสอง ${baht(r.used_low_thb)}–${baht(r.used_high_thb||r.used_low_thb)}`);if(Number(r.new_thb)>0)mk.push(`มือหนึ่ง ~${baht(r.new_thb)}`);
+  el.innerHTML=`<div class="lt"><button class="nb" id="lvX">✕</button><b>${esc(p.name||p.title_shopee||p.id)}</b><span style="opacity:.8">${esc(p.id)} · ${LV.i+1}/${LV.ids.length}</span></div>
+   <div class="lm"><div class="lp"><img src="${img(main,1200)}"><div class="cap">${esc(p.condition||'')}${p.brand&&p.brand!=='No Brand'?' · '+esc(p.brand):''}${r.identified?' · '+esc(r.identified):''}</div></div>
+    <div class="le">${shots.length?`<img id="lvEv" src="${img(shots[0],1600)}"><div class="cap" id="lvCap">${capOf(shots[0])}</div><div class="lth">${shots.map((f,k)=>`<img data-k="${k}" class="${k?'':'on'}" src="${img(f,200)}">`).join('')}</div>`:`<div style="margin:auto;padding:20px;text-align:center;font-size:22px">ยังไม่มีรูปหลักฐานราคา<br><small style="opacity:.7">กด 📸 ให้ AI ค้นด้วยรูป + แคปหลักฐาน ในหน้าตรวจสินค้า</small></div>`}</div></div>
+   <div class="lb"><div class="mk"><span style="opacity:.75">ราคาตลาด:</span> ${mk.length?mk.map(x=>`<span>${x}</span>`).join(''):'<span>ยังไม่มีข้อมูล</span>'}</div>
+    <div class="pr" id="lvPr" title="แตะเพื่อเปลี่ยนราคาไลฟ์">ไลฟ์ ${p.price?baht(p.price):'฿—'}</div>
+    <button class="nb" id="lvP">◀</button><button class="nb" id="lvN">▶</button></div>`;
+  const setEv=k=>{LV.ev=k;$('#lvEv').src=img(shots[k],1600);$('#lvCap').innerHTML=capOf(shots[k]);$$('#live .lth img').forEach(e=>e.classList.toggle('on',+e.dataset.k===k))};
+  $$('#live .lth img').forEach(e=>e.onclick=()=>setEv(+e.dataset.k));
+  clearInterval(LV.t);if(shots.length>1)LV.t=setInterval(()=>setEv((LV.ev+1)%shots.length),7000);
+  $('#lvX').onclick=closeLive;$('#lvP').onclick=()=>liveGo(-1);$('#lvN').onclick=()=>liveGo(1);
+  $('#lvPr').onclick=()=>{const v=prompt('ราคาไลฟ์ (บาท) — แสดงบนจออย่างเดียว ไม่บันทึกลงสินค้า',LV.p.price||'');if(v!==null)$('#lvPr').textContent='ไลฟ์ '+(v?baht(v):'฿—')};
+}
+function liveGo(d){if(!LV)return;LV.i=(LV.i+d+LV.ids.length)%LV.ids.length;liveLoad()}
+function closeLive(){if(!LV)return;clearInterval(LV.t);LV=null;const e=$('#live');if(e)e.remove();try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}
+document.addEventListener('keydown',e=>{if(!LV)return;if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();liveGo(1)}else if(e.key==='ArrowLeft'){liveGo(-1)}else if(e.key==='Escape')closeLive()});
+$('#btnLive').onclick=()=>{const ids=liveIds();if(!ids.length)return toast('ไม่มีรายการ');openLiveShow(ids[0],ids)};
 </script>
 </body>
 </html>
