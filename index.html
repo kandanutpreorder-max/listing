@@ -829,6 +829,11 @@ setInterval(()=>{if($('#v-list').classList.contains('on')&&$('#detail').classLis
 setInterval(async()=>{if(!CUR||$('#detail').classList.contains('hidden')||!(CUR.status==='AI กำลังทำ'||(CUR.priceRef&&CUR.priceRef.mode==='pending'))||MAKING)return;
   try{const p=await run('getProduct',CUR.id);if(p.status!==CUR.status||JSON.stringify(p.priceRef)!==JSON.stringify(CUR.priceRef)){CUR=p;initOrder();renderDetail();ensureImages()}}catch(e){}},8000);
 
+/* ราคาจากส่วนเสริม (Shopee/Lazada) มาถึง → อัปเดตเฉพาะราคาโดยไม่ลบสิ่งที่กำลังแก้ */
+setInterval(async()=>{const r=CUR&&CUR.priceRef;if(!r||!(r.scout_req||r.scout_try)||$('#detail').classList.contains('hidden')||MAKING)return;
+  try{const p=await run('getProduct',CUR.id);const n=p.priceRef||{};if(n.scout&&(!r.scout||n.scout.ts!==r.scout.ts)){const keep=gather();CUR=p;renderDetail();restore(keep);
+    const pi=$('[data-k=price]');if(pi&&!pi.value&&p.price)pi.value=p.price;toast('💰 ได้ราคาจาก Shopee/Lazada แล้ว'+(n.suggested_thb?' แนะนำ ฿'+n.suggested_thb:''),5000)}}catch(e){}},20000);
+
 /* =================== หน้าตรวจ/แก้ =================== */
 let CUR=null, ORDER=[], PTAB='shopee'; const IMGCACHE={};
 async function openDetail(id){
@@ -973,7 +978,7 @@ function priceRefHtml(r,c){
     <a class="btn sm" target="_blank" href="https://www.lazada.co.th/catalog/?q=${enc(name)}">🔵 Lazada</a>
     <a class="btn sm" target="_blank" href="https://www.google.com/search?tbm=shop&gl=th&hl=th&q=${enc(name)}">🛒 Google</a>
     <a class="btn sm" target="_blank" href="https://jp.mercari.com/search?keyword=${enc(name)}">🇯🇵 Mercari</a></div>`;
-  const refresh=`<button class="btn sm primary" id="refPrice" style="margin-top:8px">🔄 ค้นราคาใหม่ (ประกาศขายตอนนี้)</button>`;
+  const refresh=`<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm primary" id="refPrice">🔄 ค้นราคาใหม่ (ประกาศขายตอนนี้)</button><button class="btn sm" id="scoutPrice">🛒 ให้ส่วนเสริมค้นใน Shopee/Lazada</button></div>`;
   if(!r)return `<div class="note">💰 ยังไม่มีราคาอ้างอิง ${refresh}${links}</div>`;
   if(r.mode==='pending')return `<div class="note">💰 <span class="spin"></span> กำลังค้นราคาตลาดจาก Shopee / Lazada / TikTok / มือสอง… (ตรวจข้อมูลอื่นไปก่อนได้ ราคาจะขึ้นเอง)${links}</div>`;
   const why=r.debug&&!(r.n>0)?(r.debug.finish==='MAX_TOKENS'?'AI ตอบไม่จบ':!r.debug.web?'AI ไม่ได้ค้น Google รอบนี้':'ค้นเจอเว็บ '+r.debug.web+' แห่ง แต่ไม่มีราคาชัดเจน'):'';
@@ -982,6 +987,8 @@ function priceRefHtml(r,c){
   return `<div class="note" style="background:#ecfdf5">💰 <b>ราคาอ้างอิงตลาด</b> <span class="hint">${r.mode==='deep'?'จากประกาศจริง '+(r.n||0)+' รายการ':'ประมาณการ (ยังไม่ได้ค้นละเอียด)'} · ${esc(r.checked_at||'')}</span><br>
     ${top||'ยังไม่เจอราคาชัดเจน'}
     ${has('suggested_thb')?`<br>แนะนำตั้ง <b>${baht(r.suggested_thb)}</b> <button class="btn sm" id="usePrice" data-v="${Math.round(r.suggested_thb)}" style="margin-left:6px">ใช้ราคานี้</button>`:''}
+    ${r.auto_set?`<div class="hint" style="color:#15803d">✅ ใส่ราคาแนะนำในช่องราคาขายให้แล้ว (แก้ได้ก่อนอนุมัติ)</div>`:''}
+    ${r.scout?`<div class="hint">🛒 ค้นจริงใน Shopee/Lazada: เจอ ${r.scout.raw||0} ประกาศ → ชนิดเดียวกัน ${r.scout.n||0} · ${new Date(r.scout.ts).toLocaleString('th-TH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${r.scout.q?` · คำค้น “${esc(r.scout.q)}”`:''}</div>`:r.scout_req||r.scout_try?`<div class="hint">🛒 รอส่วนเสริม Chrome ค้นใน Shopee/Lazada (ภายใน ~3 นาทีถ้าเปิด Chrome ไว้)</div>`:''}
     ${r.by?`<div class="hint">🔎 ค้นด้วย: ${esc(r.by)}${r.identified?` · AI อ่านจากรูปได้ว่า <b>${esc(r.identified)}</b>`:''}</div>`:''}
     ${r.lens&&(r.lens.titles||[]).length?`<div class="hint">📷 Google Lens เจอภาพคล้าย ${r.lens.n||0} รายการ เช่น ${r.lens.titles.map(esc).join(' · ')}</div>`:''}${r.lens&&r.lens.err?`<div class="hint">📷 Google Lens: ${esc(r.lens.err)}</div>`:''}
     ${r.mode==='deep'&&!r.lens?`<div class="hint">อยากค้นด้วยรูปแบบ Google Lens ด้วย: ใส่ SERPAPI_KEY ในชีต "ตั้งค่า" (serpapi.com ฟรี 250 ครั้ง/เดือน)</div>`:''}
@@ -1102,6 +1109,7 @@ function bindDetail(){
   if($('#saveAllImg'))$('#saveAllImg').onclick=()=>saveToPhone([{id:CUR.id,images:ORDER.slice()}],$('#saveAllImg'));
   if($('#refPrice'))$('#refPrice').onclick=async()=>{const b=$('#refPrice'),keep=gather();b.disabled=true;b.innerHTML='<span class="spin"></span> กำลังค้นประกาศขายจริง (~20-40 วิ)...';
     try{CUR=await run('refreshPrice',CUR.id);renderDetail();restore(keep);toast('อัปเดตราคาอ้างอิงแล้ว')}catch(e){toast(errMsg(e),5000);b.disabled=false;b.textContent='🔄 ค้นราคาใหม่'}};
+  if($('#scoutPrice'))$('#scoutPrice').onclick=async()=>{const b=$('#scoutPrice'),keep=gather();b.disabled=true;try{CUR=await run('requestScout',CUR.id);renderDetail();restore(keep);toast('ส่งให้ส่วนเสริมค้นแล้ว — เปิด Chrome ที่ลงส่วนเสริมไว้ ผลจะขึ้นใน ~3 นาที (กดปุ่มส่วนเสริม → ค้นตอนนี้เลย เพื่อให้เร็วขึ้น)',6000)}catch(e){toast(errMsg(e),5000);b.disabled=false}};
   if($('#usePrice'))$('#usePrice').onclick=()=>{$('[data-k=price]').value=$('#usePrice').dataset.v;toast('ใส่ราคาแล้ว อย่าลืมกดบันทึก')};
   $$('.prCopy').forEach(b=>b.onclick=async()=>{const t=$(`.pr[data-i="${b.dataset.i}"]`).value;
     try{await navigator.clipboard.writeText(t);toast('คัดลอกแล้ว')}catch(e){const ta=$(`.pr[data-i="${b.dataset.i}"]`);ta.select();document.execCommand('copy');toast('คัดลอกแล้ว')}});
