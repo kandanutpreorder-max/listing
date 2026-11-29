@@ -176,6 +176,7 @@ a{color:var(--brand)}a.btn{text-decoration:none}
     <textarea id="extra" data-tp="extraPh" placeholder="เช่น ยี่ห้อ รุ่น ขนาด ใช้งานได้ปกติ มีรอยตรงไหน ของในกล่องมีอะไรบ้าง — ยิ่งใส่ AI ยิ่งหาข้อมูลแม่น"></textarea>
 
     <label class="sw"><input type="checkbox" id="aiNow" checked><span data-t="aiNow">ให้ AI ทำทันทีหลังบันทึก</span></label>
+    <label class="sw"><input type="checkbox" id="aiImg"><span data-t="aiImg">🎨 ส่งเข้าคิวทำรูปด้วย ChatGPT อัตโนมัติ (ฉาก + พื้นขาว)</span></label>
   </div>
 
   <button class="btn primary xl" id="btnSave" data-t="save">💾 บันทึก แล้วถ่ายชิ้นต่อไป</button>
@@ -379,8 +380,8 @@ const errMsg=e=>(e&&e.message)||String(e);
 
 /* ---------- ภาษา ไทย / พม่า ---------- */
 const T={
- th:{varTopic:'หัวข้อตัวเลือก',tips:'📸 ถ่ายให้สวย ตัดพื้นหลังได้เนียน: วางสินค้าบนพื้นเรียบสีตัดกับสินค้า (ของสีอ่อน→พื้นเข้ม) · เว้นพื้นรอบสินค้าทุกด้าน อย่าให้ชนขอบรูป · ใช้แสงจากหน้าต่าง ไม่ใช้แฟลช · อย่าใช้รูปที่เซฟจากแชต (รูปเล็ก ไม่คม)',small:'⚠️ รูปเล็กเกินไป ({w}px) {n} รูป — ตัดพื้นหลัง/ทำรูปจะไม่คม ใช้รูปต้นฉบับหรือถ่ายใหม่ด้วยปุ่ม 📷',staff:'ชื่อพนักงาน',photos:'รูปสินค้า',shoot:'ถ่ายรูป',pick:'เลือกหลายรูป',hint1:'ถ่ายได้หลายมุม (สูงสุด 8 รูป) รูปแรก = รูปหลักที่ AI ใช้แต่งรูป กด ⭐ เพื่อเปลี่ยน',qty:'จำนวน',price:'ราคาขาย (ไม่ใส่ก็ได้)',cond:'สภาพสินค้า',sku:'รหัสสินค้า / QR (ไม่ใส่ก็ได้)',scan:'สแกน',more:'น้ำหนัก / ขนาด (ไม่ใส่ก็ได้ AI จะประมาณให้)',weight:'น้ำหนัก (กรัม)',size:'ขนาด ยาว × กว้าง × สูง (ซม.)',extra:'ข้อมูลเพิ่มเติม (ไม่ใส่ก็ได้)',extraPh:'เช่น ยี่ห้อ รุ่น ขนาด ใช้งานได้ปกติ มีรอยตรงไหน ของในกล่องมีอะไรบ้าง — ยิ่งใส่ AI ยิ่งหาข้อมูลแม่น',aiNow:'ให้ AI ทำทันทีหลังบันทึก',save:'💾 บันทึก แล้วถ่ายชิ้นต่อไป',needPhoto:'ใส่รูปอย่างน้อย 1 รูป',needStaff:'ใส่ชื่อพนักงานก่อน',saved:'บันทึกแล้ว',uploading:'กำลังอัปโหลด',failed:'อัปโหลดไม่สำเร็จ',retry:'ลองใหม่',max8:'ใส่ได้สูงสุด 8 รูป',qrFail:'อ่าน QR ไม่ได้ ลองถ่ายใหม่ให้ชัดขึ้น',nav_cap:'ถ่ายรูป',nav_list:'รายการ',nav_exp:'ส่งออก',nav_post:'โพสต์',lang:'🇲🇲 မြန်မာ',camSave:'บันทึก+ชิ้นต่อไป',camDone:'ยืนยันรูป',camHint:'กดปุ่มส้มถ่ายรัวได้เลย • แตะรูปเล็กเพื่อลบ',camNo:'เปิดกล้องในแอปไม่ได้ ใช้กล้องปกติแทน',bulk:'ลงหลายรายการ: 1 รูป = 1 สินค้า',bulkQ:'เพิ่มเข้าคิว {n} สินค้า (สภาพ: {c})',mMulti:'📷 หลายรูป/ชิ้น',mSingle:'⚡ 1 รูป = 1 ชิ้น',singleSaved:'บันทึกแล้ว ถ่ายชิ้นต่อไปได้เลย',orig:'แหล่งสินค้า',vars:'ตัวเลือก สี / ลาย / เซ็ต',varsHint:'(ถ้ามีหลายแบบ ถ่ายแบบละ 1 รูป ไม่ใส่ก็ได้)',varShot:'ถ่ายทีละแบบ',varPick:'เลือกหลายแบบ',varName:'ชื่อแบบ (เว้นว่าง = AI ตั้งให้)',varTotal:'{n} แบบ · รวม {q} ชิ้น'},
- my:{varTopic:'ရွေးချယ်မှု ခေါင်းစဉ်',tips:'📸 ပစ္စည်းနှင့် အရောင်ကွဲသော ညီညာသည့် ကြမ်းပြင်ပေါ်တင်ပါ · ပစ္စည်းပတ်လည် နေရာလွတ်ချန်ပါ · ပြတင်းပေါက်အလင်းသုံးပါ ဖလက်ရှ်မသုံးပါနှင့် · chat မှ သိမ်းထားသော ဓာတ်ပုံ မသုံးပါနှင့်',small:'⚠️ ဓာတ်ပုံ အရမ်းသေးနေသည် ({w}px) {n} ပုံ — မူရင်းဓာတ်ပုံ သုံးပါ သို့မဟုတ် 📷 ဖြင့် ပြန်ရိုက်ပါ',staff:'ဝန်ထမ်းအမည်',photos:'ပစ္စည်းဓာတ်ပုံ',shoot:'ဓာတ်ပုံရိုက်ရန်',pick:'ဓာတ်ပုံများ ရွေးရန်',hint1:'ထောင့်စုံမှ ရိုက်ပါ (အများဆုံး ၈ ပုံ)။ ပထမပုံ = ပင်မပုံ။ ⭐ နှိပ်၍ ပြောင်းနိုင်သည်',qty:'အရေအတွက်',price:'ရောင်းဈေး (မထည့်လည်းရ)',cond:'ပစ္စည်းအခြေအနေ',sku:'ပစ္စည်းကုဒ် / QR (မထည့်လည်းရ)',scan:'စကန်',more:'အလေးချိန် / အရွယ်အစား (မထည့်လည်းရ)',weight:'အလေးချိန် (ဂရမ်)',size:'အရွယ်အစား အလျား × အနံ × အမြင့် (စင်တီမီတာ)',extra:'အချက်အလက် ထပ်ဆောင်း (မထည့်လည်းရ)',extraPh:'ဥပမာ - တံဆိပ်၊ မော်ဒယ်၊ အရွယ်အစား၊ ကောင်းကောင်းအလုပ်လုပ်သည်၊ အစင်းရာ ရှိသည့်နေရာ',aiNow:'သိမ်းပြီးတာနဲ့ AI ကို ချက်ချင်း လုပ်ခိုင်းမည်',save:'💾 သိမ်းပြီး နောက်တစ်ခု ရိုက်ရန်',needPhoto:'ဓာတ်ပုံ အနည်းဆုံး ၁ ပုံ ထည့်ပါ',needStaff:'ဝန်ထမ်းအမည် အရင်ထည့်ပါ',saved:'သိမ်းပြီးပါပြီ',uploading:'တင်နေသည်',failed:'တင်မရပါ',retry:'ပြန်ကြိုးစားရန်',max8:'အများဆုံး ၈ ပုံသာ ထည့်နိုင်သည်',qrFail:'QR ဖတ်မရပါ။ ပြန်ရိုက်ပါ',nav_cap:'ဓာတ်ပုံ',nav_list:'စာရင်း',nav_exp:'ထုတ်ယူ',nav_post:'ပို့စ်',lang:'🇹🇭 ไทย',camSave:'သိမ်း+နောက်တစ်ခု',camDone:'ဓာတ်ပုံ အတည်ပြု',camHint:'လိမ္မော်ခလုတ်ကို ဆက်တိုက်နှိပ်ပါ • ပုံငယ်ကိုနှိပ်၍ ဖျက်ပါ',camNo:'ကင်မရာ မဖွင့်နိုင်ပါ',bulk:'ပစ္စည်းအများ: ၁ ပုံ = ၁ ခု',bulkQ:'ပစ္စည်း {n} ခု တန်းစီထားသည်',mMulti:'📷 ပုံများ/ခု',mSingle:'⚡ ၁ ပုံ = ၁ ခု',singleSaved:'သိမ်းပြီး၊ နောက်တစ်ခု ရိုက်ပါ',orig:'ပစ္စည်းရင်းမြစ်',vars:'အရောင် / ပုံစံ ရွေးချယ်မှု',varsHint:'(ပုံစံတစ်ခုလျှင် ၁ ပုံ၊ မထည့်လည်းရ)',varShot:'တစ်ခုချင်း ရိုက်ရန်',varPick:'ပုံများ ရွေးရန်',varName:'အမည် (ဗလာ = AI ပေးမည်)',varTotal:'{n} မျိုး · စုစုပေါင်း {q} ခု'}
+ th:{varTopic:'หัวข้อตัวเลือก',tips:'📸 ถ่ายให้สวย ตัดพื้นหลังได้เนียน: วางสินค้าบนพื้นเรียบสีตัดกับสินค้า (ของสีอ่อน→พื้นเข้ม) · เว้นพื้นรอบสินค้าทุกด้าน อย่าให้ชนขอบรูป · ใช้แสงจากหน้าต่าง ไม่ใช้แฟลช · อย่าใช้รูปที่เซฟจากแชต (รูปเล็ก ไม่คม)',small:'⚠️ รูปเล็กเกินไป ({w}px) {n} รูป — ตัดพื้นหลัง/ทำรูปจะไม่คม ใช้รูปต้นฉบับหรือถ่ายใหม่ด้วยปุ่ม 📷',staff:'ชื่อพนักงาน',photos:'รูปสินค้า',shoot:'ถ่ายรูป',pick:'เลือกหลายรูป',hint1:'ถ่ายได้หลายมุม (สูงสุด 8 รูป) รูปแรก = รูปหลักที่ AI ใช้แต่งรูป กด ⭐ เพื่อเปลี่ยน',qty:'จำนวน',price:'ราคาขาย (ไม่ใส่ก็ได้)',cond:'สภาพสินค้า',sku:'รหัสสินค้า / QR (ไม่ใส่ก็ได้)',scan:'สแกน',more:'น้ำหนัก / ขนาด (ไม่ใส่ก็ได้ AI จะประมาณให้)',weight:'น้ำหนัก (กรัม)',size:'ขนาด ยาว × กว้าง × สูง (ซม.)',extra:'ข้อมูลเพิ่มเติม (ไม่ใส่ก็ได้)',extraPh:'เช่น ยี่ห้อ รุ่น ขนาด ใช้งานได้ปกติ มีรอยตรงไหน ของในกล่องมีอะไรบ้าง — ยิ่งใส่ AI ยิ่งหาข้อมูลแม่น',aiNow:'ให้ AI ทำทันทีหลังบันทึก',aiImg:'🎨 ส่งเข้าคิวทำรูปด้วย ChatGPT อัตโนมัติ (ฉาก + พื้นขาว)',save:'💾 บันทึก แล้วถ่ายชิ้นต่อไป',needPhoto:'ใส่รูปอย่างน้อย 1 รูป',needStaff:'ใส่ชื่อพนักงานก่อน',saved:'บันทึกแล้ว',uploading:'กำลังอัปโหลด',failed:'อัปโหลดไม่สำเร็จ',retry:'ลองใหม่',max8:'ใส่ได้สูงสุด 8 รูป',qrFail:'อ่าน QR ไม่ได้ ลองถ่ายใหม่ให้ชัดขึ้น',nav_cap:'ถ่ายรูป',nav_list:'รายการ',nav_exp:'ส่งออก',nav_post:'โพสต์',lang:'🇲🇲 မြန်မာ',camSave:'บันทึก+ชิ้นต่อไป',camDone:'ยืนยันรูป',camHint:'กดปุ่มส้มถ่ายรัวได้เลย • แตะรูปเล็กเพื่อลบ',camNo:'เปิดกล้องในแอปไม่ได้ ใช้กล้องปกติแทน',bulk:'ลงหลายรายการ: 1 รูป = 1 สินค้า',bulkQ:'เพิ่มเข้าคิว {n} สินค้า (สภาพ: {c})',mMulti:'📷 หลายรูป/ชิ้น',mSingle:'⚡ 1 รูป = 1 ชิ้น',singleSaved:'บันทึกแล้ว ถ่ายชิ้นต่อไปได้เลย',orig:'แหล่งสินค้า',vars:'ตัวเลือก สี / ลาย / เซ็ต',varsHint:'(ถ้ามีหลายแบบ ถ่ายแบบละ 1 รูป ไม่ใส่ก็ได้)',varShot:'ถ่ายทีละแบบ',varPick:'เลือกหลายแบบ',varName:'ชื่อแบบ (เว้นว่าง = AI ตั้งให้)',varTotal:'{n} แบบ · รวม {q} ชิ้น'},
+ my:{varTopic:'ရွေးချယ်မှု ခေါင်းစဉ်',tips:'📸 ပစ္စည်းနှင့် အရောင်ကွဲသော ညီညာသည့် ကြမ်းပြင်ပေါ်တင်ပါ · ပစ္စည်းပတ်လည် နေရာလွတ်ချန်ပါ · ပြတင်းပေါက်အလင်းသုံးပါ ဖလက်ရှ်မသုံးပါနှင့် · chat မှ သိမ်းထားသော ဓာတ်ပုံ မသုံးပါနှင့်',small:'⚠️ ဓာတ်ပုံ အရမ်းသေးနေသည် ({w}px) {n} ပုံ — မူရင်းဓာတ်ပုံ သုံးပါ သို့မဟုတ် 📷 ဖြင့် ပြန်ရိုက်ပါ',staff:'ဝန်ထမ်းအမည်',photos:'ပစ္စည်းဓာတ်ပုံ',shoot:'ဓာတ်ပုံရိုက်ရန်',pick:'ဓာတ်ပုံများ ရွေးရန်',hint1:'ထောင့်စုံမှ ရိုက်ပါ (အများဆုံး ၈ ပုံ)။ ပထမပုံ = ပင်မပုံ။ ⭐ နှိပ်၍ ပြောင်းနိုင်သည်',qty:'အရေအတွက်',price:'ရောင်းဈေး (မထည့်လည်းရ)',cond:'ပစ္စည်းအခြေအနေ',sku:'ပစ္စည်းကုဒ် / QR (မထည့်လည်းရ)',scan:'စကန်',more:'အလေးချိန် / အရွယ်အစား (မထည့်လည်းရ)',weight:'အလေးချိန် (ဂရမ်)',size:'အရွယ်အစား အလျား × အနံ × အမြင့် (စင်တီမီတာ)',extra:'အချက်အလက် ထပ်ဆောင်း (မထည့်လည်းရ)',extraPh:'ဥပမာ - တံဆိပ်၊ မော်ဒယ်၊ အရွယ်အစား၊ ကောင်းကောင်းအလုပ်လုပ်သည်၊ အစင်းရာ ရှိသည့်နေရာ',aiNow:'သိမ်းပြီးတာနဲ့ AI ကို ချက်ချင်း လုပ်ခိုင်းမည်',aiImg:'🎨 ChatGPT ဖြင့် ဓာတ်ပုံ အလိုအလျောက် ပြုလုပ်ရန် တန်းစီမည်',save:'💾 သိမ်းပြီး နောက်တစ်ခု ရိုက်ရန်',needPhoto:'ဓာတ်ပုံ အနည်းဆုံး ၁ ပုံ ထည့်ပါ',needStaff:'ဝန်ထမ်းအမည် အရင်ထည့်ပါ',saved:'သိမ်းပြီးပါပြီ',uploading:'တင်နေသည်',failed:'တင်မရပါ',retry:'ပြန်ကြိုးစားရန်',max8:'အများဆုံး ၈ ပုံသာ ထည့်နိုင်သည်',qrFail:'QR ဖတ်မရပါ။ ပြန်ရိုက်ပါ',nav_cap:'ဓာတ်ပုံ',nav_list:'စာရင်း',nav_exp:'ထုတ်ယူ',nav_post:'ပို့စ်',lang:'🇹🇭 ไทย',camSave:'သိမ်း+နောက်တစ်ခု',camDone:'ဓာတ်ပုံ အတည်ပြု',camHint:'လိမ္မော်ခလုတ်ကို ဆက်တိုက်နှိပ်ပါ • ပုံငယ်ကိုနှိပ်၍ ဖျက်ပါ',camNo:'ကင်မရာ မဖွင့်နိုင်ပါ',bulk:'ပစ္စည်းအများ: ၁ ပုံ = ၁ ခု',bulkQ:'ပစ္စည်း {n} ခု တန်းစီထားသည်',mMulti:'📷 ပုံများ/ခု',mSingle:'⚡ ၁ ပုံ = ၁ ခု',singleSaved:'သိမ်းပြီး၊ နောက်တစ်ခု ရိုက်ပါ',orig:'ပစ္စည်းရင်းမြစ်',vars:'အရောင် / ပုံစံ ရွေးချယ်မှု',varsHint:'(ပုံစံတစ်ခုလျှင် ၁ ပုံ၊ မထည့်လည်းရ)',varShot:'တစ်ခုချင်း ရိုက်ရန်',varPick:'ပုံများ ရွေးရန်',varName:'အမည် (ဗလာ = AI ပေးမည်)',varTotal:'{n} မျိုး · စုစုပေါင်း {q} ခု'}
 };
 const CONDS=[{v:'มือ 1 (ใหม่)',my:'ပစ္စည်းအသစ်'},{v:'มือ 2 สภาพดีมาก',my:'တစ်ပတ်ရစ် - အလွန်ကောင်း'},{v:'มือ 2 สภาพดี',my:'တစ်ပတ်ရစ် - ကောင်း'},{v:'มือ 2 มีตำหนิ',my:'တစ်ပတ်ရစ် - အပြစ်အနာအဆာရှိ'}];
 const ORIGS=[{v:'JP',th:'🇯🇵 ญี่ปุ่นมือสอง',my:'🇯🇵 ဂျပန် တစ်ပတ်ရစ်'},{v:'TH',th:'🇹🇭 ของไทย',my:'🇹🇭 ထိုင်း'},{v:'CN',th:'🇨🇳 ของจีน',my:'🇨🇳 တရုတ်'},{v:'OTHER',th:'🌏 อื่นๆ/คละ',my:'🌏 အခြား'}];
@@ -400,6 +401,7 @@ $('#langBtn').onclick=()=>{LANG=LANG==='th'?'my':'th';ls('lang',LANG);applyLang(
 let BOOT={shop:'',max:{shopee:120,tiktok:255,lazada:255},makeBanner:true,whiteMode:'BROWSER',sceneMode:'TEMPLATE',scenes:{},cutModel:'isnet_fp16',bgCount:0,hasCF:false,makeFrame:true,framePrice:false,frameUrl:''};
 $('#staff').value=ls('staff')||'';
 $('#staff').onchange=()=>ls('staff',$('#staff').value.trim());
+$('#aiImg').checked=ls('aiImg')!=='0';$('#aiImg').onchange=()=>ls('aiImg',$('#aiImg').checked?'1':'0');
 /* เปิดจาก LINE → เด้งไปเบราว์เซอร์จริง (กล้องในแอป LINE มักใช้ไม่ได้) */
 if(/\bLine\//i.test(navigator.userAgent)&&!/openExternalBrowser=1/.test(location.search)&&!IN_GAS){
   location.replace(location.href+(location.search?'&':'?')+'openExternalBrowser=1');
@@ -602,12 +604,12 @@ $('#btnSave').onclick=()=>{
   const staff=$('#staff').value.trim(); if(!staff){$('#staff').focus();return toast(t('needStaff'))}
   ls('staff',staff);
   QUEUE.push({photos:PH.slice(),qty:+$('#qty').value||1,price:$('#price').value.trim(),condition:COND,sku:$('#sku').value.trim(),
-    weight:$('#weight').value.trim(),size:sizeStr(),extra:$('#extra').value.trim(),staff,aiNow:$('#aiNow').checked,tries:0,
+    weight:$('#weight').value.trim(),size:sizeStr(),extra:$('#extra').value.trim(),staff,aiNow:$('#aiNow').checked,aiImg:$('#aiImg').checked,tries:0,
     variants:VARS.map(v=>({photo:v.photo,name:v.name.trim(),qty:+v.qty||1,price:String(v.price||'').trim()})),variation_name:VARS.length?$('#varTopic').value.trim():'',lot_origin:ORIG});
   PH=[];VARS=[];renderVars();renderThumbs();$('#varTopic').value='';['#price','#sku','#weight','#sL','#sW','#sH','#extra'].forEach(s=>$(s).value='');$('#qty').value=1;
   window.scrollTo(0,0);renderQueue();pump();
 };
-function baseJob(){return{qty:1,price:'',condition:COND,lot_origin:ORIG,sku:'',weight:'',size:'',extra:'',staff:$('#staff').value.trim(),aiNow:$('#aiNow').checked,tries:0}}
+function baseJob(){return{qty:1,price:'',condition:COND,lot_origin:ORIG,sku:'',weight:'',size:'',extra:'',staff:$('#staff').value.trim(),aiNow:$('#aiNow').checked,aiImg:$('#aiImg').checked,tries:0}}
 $('#inBulk').onchange=e=>{
   const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
   if(!$('#staff').value.trim()){$('#staff').focus();return toast(t('needStaff'))}
@@ -830,6 +832,7 @@ setInterval(async()=>{if(!CUR||$('#detail').classList.contains('hidden')||!(CUR.
 /* =================== หน้าตรวจ/แก้ =================== */
 let CUR=null, ORDER=[], PTAB='shopee'; const IMGCACHE={};
 async function openDetail(id){
+  if(typeof FRAME_BUSY!=='undefined'&&FRAME_BUSY){toast('รอทำกรอบ+ป้ายจากรูป AI ให้เสร็จสักครู่...');while(FRAME_BUSY)await sleep(300)}
   $('#detail').classList.remove('hidden');$('#dTitle').textContent=id;
   $('#dBody').innerHTML='<div class="card"><span class="spin"></span> กำลังโหลด...</div>';$('#dActions').classList.add('hidden');
   try{CUR=await run('getProduct',id)}catch(e){$('#dBody').innerHTML=`<div class="note err">${esc(errMsg(e))}</div>`;return}
@@ -2395,7 +2398,11 @@ function bindHubActs(nodes){
     else if(a==='shop')show('exp');
   });
 }
+let FRAME_BUSY=false;
 async function finishAiFrames(fin,bt){
+  FRAME_BUSY=true;try{await finishAiFrames_(fin,bt)}finally{FRAME_BUSY=false}
+}
+async function finishAiFrames_(fin,bt){
   let k=0;for(const it of fin){if(bt)bt.innerHTML=`<span class="spin"></span> ${++k}/${fin.length}`;
     try{CUR=await run('getProduct',it.id);ORDER=String(CUR.img_order||'').split(',').filter(Boolean);if(CUR.img_white)await useAsBase(CUR.img_white);await run('setAiQueue',[it.id],false)}catch(e){toast(it.id+': '+errMsg(e),5000)}}
   if(fin.length)toast('✅ ทำกรอบเพจ + ป้ายขายจากรูป AI ครบแล้ว',4000);
@@ -2403,21 +2410,23 @@ async function finishAiFrames(fin,bt){
 /* เครื่องนี้เป็น "พนักงานประจำศูนย์": ทุก 1 นาที ดูงานที่ต้องใช้เครื่อง (ทำกรอบ/ตัดต่อคลิป) แล้วทำทีละชิ้น */
 async function hubTick(){
   clearTimeout(HUB_T);const onHub=$('#v-hub')&&$('#v-hub').classList.contains('on');
-  if(onHub&&!HUB_BUSY&&!$('#clipOv')&&$('#detail').classList.contains('hidden')){
-    try{LIST=await run('listProducts');renderHub()}catch(e){}
-    if($('#hubAuto').checked&&!document.hidden){
-      const fin=LIST.filter(p=>/^รอทำกรอบ/.test(p.q||'')),cl=LIST.filter(p=>(p.status==='อนุมัติแล้ว'||p.status==='ส่งออกแล้ว')&&p.cl==='script');
+  const auto=$('#hubAuto')&&$('#hubAuto').checked;
+  if((onHub||auto)&&!HUB_BUSY&&!$('#clipOv')&&$('#detail').classList.contains('hidden')){
+    try{LIST=await run('listProducts');if(onHub)renderHub()}catch(e){}
+    if(auto&&!document.hidden){
+      const fin=LIST.filter(p=>/^รอทำกรอบ/.test(p.q||'')),cl=onHub?LIST.filter(p=>(p.status==='อนุมัติแล้ว'||p.status==='ส่งออกแล้ว')&&p.cl==='script'):[];
       HUB_BUSY=true;
       try{
         if(fin.length){$('#hubAutoSt').textContent='🎨 กำลังทำกรอบ+ป้าย '+fin[0].id;await finishAiFrames([fin[0]])}
         else if(cl.length){$('#hubAutoSt').textContent='🎬 กำลังตัดต่อคลิป '+cl[0].id+' (เหลือ '+cl.length+')';await clipBatch([cl[0].id])}
         else $('#hubAutoSt').textContent='✓ ไม่มีงานที่ต้องใช้เครื่อง — รอบถัดไปใน 1 นาที (งาน AI ทำบนเซิร์ฟเวอร์ทุก 5 นาที)';
       }catch(e){$('#hubAutoSt').textContent='⚠️ '+errMsg(e)}
-      HUB_BUSY=false;if(fin.length||cl.length){loadHub();HUB_T=setTimeout(hubTick,3000);return}
+      HUB_BUSY=false;if(fin.length||cl.length){if(onHub)loadHub();HUB_T=setTimeout(hubTick,3000);return}
     }else if($('#hubAutoSt'))$('#hubAutoSt').textContent='';
   }
-  HUB_T=setTimeout(hubTick,onHub?60000:120000);
+  HUB_T=setTimeout(hubTick,onHub||auto?60000:120000);
 }
+setTimeout(hubTick,8000);   // เปิดแอปค้างไว้ + ติ๊กช่วยทำงาน → ทำกรอบ+ป้ายจากรูป AI ให้เองทุกหน้า
 ensureHubView();
 {const _show=show;show=function(v){_show(v);if(v==='hub'){loadHub();clearTimeout(HUB_T);HUB_T=setTimeout(hubTick,60000)}}}
 </script>
