@@ -2198,7 +2198,7 @@ function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w
 function blurOf(im){const c=document.createElement('canvas');c.width=27;c.height=48;const x=c.getContext('2d');
   const s=Math.max(27/im.width,48/im.height);x.drawImage(im,(27-im.width*s)/2,(48-im.height*s)/2,im.width*s,im.height*s);return c}
 /* =================== 🎬 นักตัดต่อ v2: คลิปสินค้า "เข้าใจใน 3 วิแรก" ตามคลังเทคนิคของร้าน =================== */
-const CLIP_STYLE_LIST=[['auto','🔀 สลับแนวให้เอง'],['notebook','📒 สมุดโน้ต'],['edit100','✨ $100 Edit'],['event','🎉 อีเวนต์จัดเต็ม']];
+const CLIP_STYLE_LIST=[['auto','🔀 สลับแนวให้เอง'],['ugc','📱 เล่าแบบเพื่อนบอก (UGC)'],['notebook','📒 สมุดโน้ต'],['edit100','✨ $100 Edit'],['event','🎉 อีเวนต์จัดเต็ม']];
 const BR={red:'#D0102B',navy:'#0B1D51',blue:'#1E63E8',yel:'#FFD84D',ink:'#071A4D',green:'#22C55E',orange:'#FF6A13',pink:'#E8365D',purple:'#8B5CF6',gold:'#FFC94A'};
 const SCENE_TH={hook:'ฮุก',problem:'ปัญหา',solution:'ทางแก้',steps:'วิธีใช้',history:'ประวัติ',benefits:'ข้อดี',proof:'สภาพจริง',price:'ราคา',cta:'ปิด'};
 const TH_SCENE=Object.fromEntries(Object.entries(SCENE_TH).map(([k,v])=>[v,k]));
@@ -2350,7 +2350,29 @@ function drawTransition(ctx,lt,sty,i){
   if(sty==='edit100'&&lt<.12){ctx.fillStyle=`rgba(255,255,255,${.9*(1-lt/.12)})`;ctx.fillRect(0,0,720,1280)}
   if(sty==='event'&&lt<.28){const p=lt/.28,x=-900+p*2200;ctx.save();ctx.fillStyle=BR.red;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+380,0);ctx.lineTo(x+380-500,1280);ctx.lineTo(x-500,1280);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(x+380-14,0,14,1);ctx.restore()}
 }
+/* ---------- แนว UGC เล่าแบบเพื่อนบอก (จากคลิปตัวอย่างแผงรั้ว): ภาพจริงเต็มจอ ตัดกระโดด หัวข้อ 3 วิแรก ซับก้อนละ 2–4 คำ เสียงพูดล้วน ---------- */
+function subChunks(text,T,start){
+  let w;try{w=[...new Intl.Segmenter('th',{granularity:'word'}).segment(text)].map(x=>x.segment)}catch(e){w=text.split(/(\s+)/)}
+  const out=[];let cur='';const push=()=>{if(cur.trim())out.push(cur.trim());cur=''};
+  w.forEach(x=>{if(/^\s+$/.test(x)){if(cur.replace(/\s/g,'').length>=6)push();else cur+=' ';return}if((cur+x).replace(/\s/g,'').length>14&&cur.trim())push();cur+=x;if(/[.!?。,]$/.test(x))push()});push();
+  const n=out.map(s=>Math.max(3,s.replace(/\s/g,'').length)),sum=n.reduce((a,b)=>a+b,0)||1;let t=start||0;const span=T-(start||0);
+  return out.map((s,i)=>{const d=span*n[i]/sum,o={t0:t,t1:t+d,text:s};t+=d;return o});
+}
+function drawUgc(ctx,t,T,segs,R){
+  let i=segs.findIndex(x=>t>=x.t0&&t<x.t1);if(i<0)i=segs.length-1;const sg=segs[i],lt=t-sg.t0,L=R.ugcImgs,n=L.length;
+  const half=sg.d>2.6&&lt>sg.d/2?1:0,im=L[(i*2+half)%n]||L[0],lt2=half?lt-sg.d/2:lt,dd=half?sg.d/2:Math.min(sg.d,sg.d>2.6?sg.d/2:sg.d);
+  ctx.fillStyle='#000';ctx.fillRect(0,0,720,1280);
+  if(R.ugcWhite&&im===R.hero){ctx.fillStyle='#f4f1ea';ctx.fillRect(0,0,720,1280);card(ctx,im,360,600,660,900,{shadow:false,scale:1+.04*lt2/Math.max(.5,dd)})}
+  else coverDraw(ctx,im,0,0,720,1280,1.04+.05*lt2/Math.max(.5,dd),(i%2?-1:1)*10*lt2/Math.max(.5,dd),0);
+  const g=ctx.createLinearGradient(0,880,0,1280);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.28)');ctx.fillStyle=g;ctx.fillRect(0,880,720,400);
+  // หัวข้อ 3 วิแรก: ชื่อสินค้า (ขาว) + ข้อดีหลัก (เหลือง) แล้วจางหาย
+  const h=segs[0],ta=t<3?1:t<3.35?1-(t-3)/.35:0;
+  if(ta>0){const T1={size:44,weight:700,family:'Mitr',sw:5,stroke:'#000',alpha:ta,maxW:620,lines:1};txt(ctx,h.top||'',360,96,Object.assign({},T1,{fill:'#fff'}));txt(ctx,h.big||'',360,158,Object.assign({},T1,{fill:'#FFD93D',lines:2}))}
+  // ซับก้อนละ 2–4 คำ ตามเสียงพูด
+  const c=(R.subs||[]).find(x=>t>=x.t0&&t<x.t1);if(c)txt(ctx,c.text,360,975,{size:50,weight:700,family:'Mitr',fill:'#fff',sw:6,stroke:'#000',maxW:640,lines:2});
+}
 function drawClipFrame(ctx,t,T,segs,R){
+  if(R.style==='ugc')return drawUgc(ctx,t,T,segs,R);
   let i=segs.findIndex(x=>t>=x.t0&&t<x.t1);if(i<0)i=segs.length-1;const sg=segs[i],lt=t-sg.t0,sty=R.style;
   ctx.save();if(sty==='notebook'&&i>0&&lt<.15)ctx.filter=`blur(${8*(1-lt/.15)}px)`;
   drawScene(ctx,sg,lt,R,sty,t);ctx.restore();ctx.filter='none';
@@ -2411,14 +2433,16 @@ async function renderClip(c,s,o,st){
   if(!R.hero)throw new Error('สินค้านี้ยังไม่มีรูป');
   R.blur=blurOf(R.scene||R.hero);
   let sty=o.style&&o.style!=='auto'?o.style:(s.style||'');
-  if(!['notebook','edit100','event'].includes(sty)){const last=ls('clipLastStyle')||'';const pool=['notebook','edit100','event'].filter(x=>x!==last);sty=pool[Math.floor(Math.random()*pool.length)]}
+  if(!['ugc','notebook','edit100','event'].includes(sty)){const last=ls('clipLastStyle')||'';const pool=['ugc','notebook','edit100','event'].filter(x=>x!==last);sty=pool[Math.floor(Math.random()*pool.length)]}
   ls('clipLastStyle',sty);R.style=sty;
+  if(sty==='ugc'){const real=[R.photo].concat(R.photos.slice(1),[R.scene]).filter(Boolean);R.ugcImgs=real.length?real:[R.hero];R.ugcWhite=!real.length}
   const segs=clipSegs(s);if(!segs.length)throw new Error('ยังไม่มีบทคลิป');
   st('🎙️ ทำเสียงพากย์ ('+o.voice+')...');
   const AC=window.AudioContext||window.webkitAudioContext,ac=new AC(),dest=ac.createMediaStreamDestination();
   let buf=null;try{const r=await run('clipVoice',clipSayAll(s),o.voice);buf=pcmBuffer(ac,r.b64,r.rate)}catch(e){toast('ทำเสียงพากย์ไม่สำเร็จ ทำคลิปไม่มีเสียงพากย์แทน: '+errMsg(e),6000)}
   if(CLIP_STOP){ac.close();throw new Error('หยุดแล้ว')}
   const T=buf?Math.min(75,buf.duration+1.2):Math.max(10,o.sec||20);clipTimeline(segs,buf?buf.duration+.3:T);
+  if(sty==='ugc')R.subs=subChunks(clipSayAll(s),buf?buf.duration+.1:T-.5,.1);
   const cv=document.createElement('canvas');cv.width=720;cv.height=1280;cv.style.cssText='width:100%;height:100%;object-fit:contain';
   const stage=$('#clipStage');if(stage){stage.innerHTML='';stage.appendChild(cv)}
   const ctx=cv.getContext('2d');drawClipFrame(ctx,0,T,segs,R);
@@ -2434,10 +2458,10 @@ async function renderClip(c,s,o,st){
   const mon=ac.createGain();mon.gain.value=o.listen?1:0;master.connect(mon);mon.connect(ac.destination);
   rec.start(250);const t0=ac.currentTime+.15;
   if(buf){const src=ac.createBufferSource(),vg=ac.createGain();vg.gain.value=1;src.buffer=buf;src.connect(vg);vg.connect(comp);src.start(t0+.1)}
-  if(o.music)clipMusic(ac,comp,t0,T,sty);
-  const NB=noiseBuf(ac),fx=ac.createGain();fx.gain.value=.55;fx.connect(comp);clipEvents(segs,sty).forEach(([t,k])=>{if(t<T)sfx(ac,fx,k,t0+t,NB)});
+  if(o.music&&sty!=='ugc')clipMusic(ac,comp,t0,T,sty);   // แนว UGC: เสียงพูดล้วน ไม่มีเพลง (เหมือนคนถ่ายเอง)
+  const NB=noiseBuf(ac),fx=ac.createGain();fx.gain.value=.55;fx.connect(comp);if(sty!=='ugc')clipEvents(segs,sty).forEach(([t,k])=>{if(t<T)sfx(ac,fx,k,t0+t,NB)});
   await new Promise(res=>{const loop=()=>{const t=ac.currentTime-t0;if(CLIP_STOP||t>=T){res();return}
-      drawClipFrame(ctx,Math.max(0,t),T,segs,R);st('🎬 กำลังตัดต่อ ('+({notebook:'สมุดโน้ต',edit100:'$100 Edit',event:'อีเวนต์'}[sty])+') '+Math.floor(Math.max(0,t))+'/'+Math.round(T)+' วิ');
+      drawClipFrame(ctx,Math.max(0,t),T,segs,R);st('🎬 กำลังตัดต่อ ('+({ugc:'เล่าแบบเพื่อนบอก',notebook:'สมุดโน้ต',edit100:'$100 Edit',event:'อีเวนต์'}[sty])+') '+Math.floor(Math.max(0,t))+'/'+Math.round(T)+' วิ');
       document.hidden?setTimeout(loop,40):requestAnimationFrame(loop)};loop()});
   rec.stop();await done;try{lock&&lock.release()}catch(e){}ac.close();
   if(CLIP_STOP)throw new Error('หยุดแล้ว');
