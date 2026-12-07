@@ -986,11 +986,11 @@ function renderDetail(){
     <button class="btn" id="saveAllImg" style="width:100%;margin-top:10px">📱 บันทึกรูปสินค้านี้ลงมือถือ</button>`,false);
   // ⑧ Prompt รูปตามสไตล์ + คลิป (พับ)
   h+=promptsHtml(c);
-  h+=sec('clip',`🎬 คลิปขาย <small>${c.clip_file?'มีคลิปแล้ว · '+esc(c.clip_q||''):c.clipObj?'มีบทแล้ว':''}</small>`,clipCardHtml(c).replace(/^<div class="card" id="clipCard">/,'<div id="clipCard">'),false);
+  h+=sec('clip',`🎬 คลิปขาย <small>${c.clip_file?'มีคลิปแล้ว · '+esc(c.clip_q||''):c.clipObj?'มีบทแล้ว':''}</small>`,claudeCardHtml(c)+clipCardHtml(c).replace(/^<div class="card" id="clipCard">/,'<div id="clipCard">'),false);
   if(c.approved_at)h+=`<div class="hint" style="text-align:center">อนุมัติโดย ${esc(c.approved_by)} · ${esc(c.approved_at)}</div>`;
 
   $('#dBody').innerHTML=h;$('#dActions').classList.remove('hidden');
-  bindDetail();bindClip();bindSummary();
+  bindDetail();bindClaude();bindClip();bindSummary();
 }
 const baht=n=>'฿'+Math.round(Number(n)).toLocaleString();
 function variantsHtml(c){
@@ -2199,6 +2199,37 @@ function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w
 function blurOf(im){const c=document.createElement('canvas');c.width=27;c.height=48;const x=c.getContext('2d');
   const s=Math.max(27/im.width,48/im.height);x.drawImage(im,(27-im.width*s)/2,(48-im.height*s)/2,im.width*s,im.height*s);return c}
 /* =================== 🎬 นักตัดต่อ v2: คลิปสินค้า "เข้าใจใน 3 วิแรก" ตามคลังเทคนิคของร้าน =================== */
+/* ---------- 🤖 ส่งงานคลิปให้ Claude (แนวจากคลิปสตูดิโอ) ---------- */
+const STUDIO_URL='https://claude.ai/artifact/QUCwYx719KE3W5AagJQMSY';
+const CL_STYLES=[['storyboard','🎞️ สตอรีบอร์ด 9 ช็อต → วิดีโอ AI (ASMR)'],['vintage-asmr','📻 วินเทจของสะสม ASMR'],['hands','✋ สมจริง ไม่เห็นหน้า (มือล้วน)'],['ai-product','🤖 วิดีโอสินค้า AI เหมือนจริง'],['ugc','📱 เล่าแบบเพื่อนบอก (UGC)'],['notebook','📒 สมุดโน้ต'],['event','🎉 อีเวนต์จัดเต็ม'],['gameshow','🎰 เกมโชว์/ประมูล'],['bigword','🔠 คำใหญ่หลังตัวคน'],['recap','🗂️ สรุปเรื่อง + ปก'],['anime','🌸 อนิเม'],['cartoon-story','📖 นิทานภาพวาด'],['animation','✏️ แอนิเมชันวาดมือ'],['documentary','🎥 สารคดี'],['live-deal','🔴 ดีลจากไลฟ์']];
+const CL_VOICES=[['none','ไม่พากย์ (ASMR/เพลง)'],['niwat','นิวัฒน์ ชาย ตื่นเต้น'],['som','ส้ม หญิง'],['makham','มะขาม หญิง'],['live','เสียงจริงจากไลฟ์']];
+const clReq=p=>/^ขอClaude/.test(p.cq||p.clip_q||'');
+const clWork=p=>/^Claudeกำลังทำ/.test(p.cq||p.clip_q||'');
+const clWait=p=>/^รออนุมัติคลิป/.test(p.cq||p.clip_q||'');
+function clParse(q){const a=String(q||'').split('|');return{style:a[1]||'',voice:a[2]||'',note:a.slice(3).join('|')}}
+function claudeCardHtml(c){
+  const q=c.clip_q||'',st=ls('clStyleC')||'storyboard',vo=ls('clVoiceC')||'none',r=clParse(q);
+  let head='';
+  if(/^ขอClaude/.test(q))head=`<div class="hint" style="background:#FFF7E0;padding:8px;border-radius:10px">⏳ ส่งให้ Claude แล้ว · แนว <b>${esc(r.style)}</b> · เสียง ${esc(r.voice)}${r.note?' · '+esc(r.note):''}<br><button class="btn sm" id="clCCancel" style="margin-top:6px">✖ ยกเลิกงาน</button></div>`;
+  else if(/^Claudeกำลังทำ/.test(q))head=`<div class="hint" style="background:#E8F1FF;padding:8px;border-radius:10px">🎬 Claude กำลังทำคลิปนี้อยู่</div>`;
+  else if(/^รออนุมัติคลิป/.test(q))head=`<div class="hint" style="background:#E9FBEF;padding:8px;border-radius:10px">✅ Claude ทำเสร็จแล้ว ดูคลิปด้านล่าง แล้วเลือก<div class="row" style="margin-top:6px"><button class="btn sm ok" id="clCOk">👍 อนุมัติ → รอลงคลิป</button><button class="btn sm" id="clCFix">✏️ ขอแก้</button></div><textarea id="clCFixNote" class="hidden" placeholder="บอกว่าจะแก้อะไร เช่น เปลี่ยนเพลง ตัดช่วงกระจกออก ใส่ราคาให้ใหญ่ขึ้น" style="min-height:60px;margin-top:6px"></textarea><button class="btn sm hidden" id="clCFixSend" style="margin-top:6px">📨 ส่งให้แก้</button></div>`;
+  return `<div class="card" id="claudeCard" style="border:2px solid #C9B8FF"><div class="lbl">🤖 ให้ Claude ทำคลิป <small>15 แนวจากคลิปสตูดิโอ · <a href="${STUDIO_URL}" target="_blank">ดูตัวอย่างแต่ละแนว ↗</a></small></div>${head}
+    <div class="row"><div><div class="lbl">แนว</div><select id="clCStyle">${CL_STYLES.map(([v,l])=>`<option value="${v}" ${v===st?'selected':''}>${l}</option>`).join('')}</select></div>
+      <div><div class="lbl">เสียงพากย์</div><select id="clCVoice">${CL_VOICES.map(([v,l])=>`<option value="${v}" ${v===vo?'selected':''}>${l}</option>`).join('')}</select></div></div>
+    <div class="lbl">ข้อมูลเพิ่มเติม / สิ่งที่อยากได้ <small>ไม่บังคับ</small></div><textarea id="clCNote" style="min-height:56px" placeholder="เช่น เน้นลายดอกไม้ ยาว 25 วิ ไม่ต้องมีเพลง"></textarea>
+    <button class="btn primary" id="clCSend" style="margin-top:8px">📨 ส่งงานให้ Claude ทำ</button>
+    <div class="hint">ราคาในคลิปใช้ราคาที่ตั้งในแอปเท่านั้น ${c.price?'(ตอนนี้ '+esc(c.price)+' บาท)':'<b>· ยังไม่ได้ตั้งราคา คลิปจะไม่มีราคา</b>'} · เสร็จแล้วคลิปจะขึ้นในการ์ดนี้ให้กดอนุมัติ</div></div>`;
+}
+function bindClaude(){
+  if(!$('#claudeCard'))return;
+  $('#clCStyle').onchange=()=>ls('clStyleC',$('#clCStyle').value);$('#clCVoice').onchange=()=>ls('clVoiceC',$('#clCVoice').value);
+  const setQ=async(v,msg)=>{try{await run('setClipQ',[CUR.id],v);toast(msg);openDetail(CUR.id)}catch(e){toast(errMsg(e),5000)}};
+  $('#clCSend').onclick=()=>{const n=$('#clCNote').value.replace(/\s+/g,' ').trim().slice(0,300);setQ(['ขอClaude',$('#clCStyle').value,$('#clCVoice').value,n].join('|'),'ส่งงานให้ Claude แล้ว')};
+  if($('#clCCancel'))$('#clCCancel').onclick=()=>setQ('','ยกเลิกงานแล้ว');
+  if($('#clCOk'))$('#clCOk').onclick=()=>setQ('รอลงคลิป','อนุมัติแล้ว → รอลงคลิป');
+  if($('#clCFix'))$('#clCFix').onclick=()=>{$('#clCFixNote').classList.remove('hidden');$('#clCFixSend').classList.remove('hidden');$('#clCFixNote').focus()};
+  if($('#clCFixSend'))$('#clCFixSend').onclick=()=>{const r=clParse(CUR.clip_q),n=$('#clCFixNote').value.replace(/\s+/g,' ').trim().slice(0,300);if(!n)return toast('พิมพ์ว่าจะแก้อะไรก่อน');setQ(['ขอClaude',r.style||$('#clCStyle').value,r.voice||$('#clCVoice').value,'แก้: '+n].join('|'),'ส่งให้ Claude แก้แล้ว')};
+}
 const CLIP_STYLE_LIST=[['auto','🔀 สลับแนวให้เอง'],['ugc','📱 เล่าแบบเพื่อนบอก (UGC)'],['notebook','📒 สมุดโน้ต'],['edit100','✨ $100 Edit'],['event','🎉 อีเวนต์จัดเต็ม']];
 const BR={red:'#D0102B',navy:'#0B1D51',blue:'#1E63E8',yel:'#FFD84D',ink:'#071A4D',green:'#22C55E',orange:'#FF6A13',pink:'#E8365D',purple:'#8B5CF6',gold:'#FFC94A'};
 const SCENE_TH={hook:'ฮุก',problem:'ปัญหา',solution:'ทางแก้',steps:'วิธีใช้',history:'ประวัติ',benefits:'ข้อดี',proof:'สภาพจริง',price:'ราคา',cta:'ปิด'};
@@ -2592,11 +2623,13 @@ const HUB=[
   {k:'graphic',ic:'🎨',n:'กราฟิก',who:'ส่วนเสริม ChatGPT/Gemini',d:'แก้รูป ทำฉาก กรอบเพจ ป้ายขาย',f:p=>!!p.q},
   {k:'review',ic:'👀',n:'คุณตรวจ + อนุมัติ',who:'คน',d:'ดูชื่อ ราคา รูป แล้วกดอนุมัติ',f:p=>p.status==='รอตรวจ'},
   {k:'editor',ic:'🎬',n:'นักตัดต่อ',who:'Gemini TTS + เครื่องนี้',d:'เขียนบท ฮุก เสียงพากย์ ตัดต่อคลิป 9:16',f:p=>['รอตรวจ','อนุมัติแล้ว','ส่งออกแล้ว'].includes(p.status)&&p.cl!=='file'},
+  {k:'claude',ic:'🤖',n:'Claude ตัดต่อ',who:'Claude (คลิปสตูดิโอ 15 แนว)',d:'รับงานที่ส่งจากการ์ด 🤖 ทำคลิป AI/ตัดต่อ ส่งกลับมาให้อนุมัติ',f:p=>clReq(p)||clWork(p)},
+  {k:'approve',ic:'✅',n:'คุณอนุมัติคลิป',who:'คน',d:'ดูคลิปที่ Claude ทำ กดอนุมัติหรือขอแก้',f:p=>clWait(p)},
   {k:'poster',ic:'📲',n:'แอดมินลงคลิป',who:'คน (ตั้งเวลา เร็วๆ นี้)',d:'ลง TikTok / Reels / เพจ',f:p=>/^รอลงคลิป/.test(p.cq||'')},
   {k:'shop',ic:'🏪',n:'แอดมินร้าน',who:'ไฟล์ Mass Upload',d:'ส่งออก Shopee / Lazada / TikTok Shop',f:p=>p.status==='อนุมัติแล้ว'},
   {k:'analyst',ic:'📊',n:'นักวิเคราะห์',who:'เร็วๆ นี้',d:'ดูยอดขาย → ตัวไหนขายดีทำคลิปเพิ่ม',f:()=>false,soon:true}
 ];
-const STAGE_IC={writer:'✍️',price:'🔎',photo:'📸',graphic:'🎨',review:'👀',editor:'🎬',poster:'📲',shop:'🏪',analyst:'📊'};
+const STAGE_IC={claude:'🤖',approve:'✅',writer:'✍️',price:'🔎',photo:'📸',graphic:'🎨',review:'👀',editor:'🎬',poster:'📲',shop:'🏪',analyst:'📊'};
 let HUB_OPEN='',HUB_T=null,HUB_BUSY=false;
 function hubCss(){if($('#hubCss'))return;const st=document.createElement('style');st.id='hubCss';st.textContent=`
 .hn{background:#fff;border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 1px 3px rgba(0,0,0,.06);cursor:pointer;border:2px solid transparent;position:relative}
