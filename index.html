@@ -2212,7 +2212,8 @@ function claudeCardHtml(c){
   let head='';
   if(/^ขอClaude/.test(q))head=`<div class="hint" style="background:#FFF7E0;padding:8px;border-radius:10px">⏳ ส่งให้ Claude แล้ว · แนว <b>${esc(r.style)}</b> · เสียง ${esc(r.voice)}${r.note?' · '+esc(r.note):''}<br><button class="btn sm" id="clCCancel" style="margin-top:6px">✖ ยกเลิกงาน</button></div>`;
   else if(/^Claudeกำลังทำ/.test(q))head=`<div class="hint" style="background:#E8F1FF;padding:8px;border-radius:10px">🎬 Claude กำลังทำคลิปนี้อยู่</div>`;
-  else if(/^รออนุมัติคลิป/.test(q))head=`<div class="hint" style="background:#E9FBEF;padding:8px;border-radius:10px">✅ Claude ทำเสร็จแล้ว ดูคลิปด้านล่าง แล้วเลือก<div class="row" style="margin-top:6px"><button class="btn sm ok" id="clCOk">👍 อนุมัติ → รอลงคลิป</button><button class="btn sm" id="clCFix">✏️ ขอแก้</button></div><textarea id="clCFixNote" class="hidden" placeholder="บอกว่าจะแก้อะไร เช่น เปลี่ยนเพลง ตัดช่วงกระจกออก ใส่ราคาให้ใหญ่ขึ้น" style="min-height:60px;margin-top:6px"></textarea><button class="btn sm hidden" id="clCFixSend" style="margin-top:6px">📨 ส่งให้แก้</button></div>`;
+  else if(/^⏰ โพสต์/.test(q))head=`<div class="hint" style="background:#E9FBEF;padding:8px;border-radius:10px">📅 ตั้งโพสต์ลงเพจแล้ว: <b>${esc(q.replace(/ · fb:\d+/,'').replace('⏰ โพสต์ ',''))}</b> น.<br><button class="btn sm" id="clCUnsch" style="margin-top:6px">↩️ ยกเลิกโพสต์ (กลับไปรออนุมัติ)</button></div>`;
+  else if(/^รออนุมัติคลิป/.test(q))head=`<div class="hint" style="background:#E9FBEF;padding:8px;border-radius:10px">✅ Claude ทำเสร็จแล้ว ดูคลิปด้านล่าง แล้วเลือก<div class="row" style="margin-top:6px"><button class="btn sm ok" id="clCOk">👍 อนุมัติ → เข้าคิวโพสต์</button><button class="btn sm" id="clCFix">✏️ ขอแก้</button></div><textarea id="clCFixNote" class="hidden" placeholder="บอกว่าจะแก้อะไร เช่น เปลี่ยนเพลง ตัดช่วงกระจกออก ใส่ราคาให้ใหญ่ขึ้น" style="min-height:60px;margin-top:6px"></textarea><button class="btn sm hidden" id="clCFixSend" style="margin-top:6px">📨 ส่งให้แก้</button></div>`;
   return `<div class="card" id="claudeCard" style="border:2px solid #C9B8FF"><div class="lbl">🤖 ให้ Claude ทำคลิป <small>15 แนวจากคลิปสตูดิโอ · <a href="${STUDIO_URL}" target="_blank">ดูตัวอย่างแต่ละแนว ↗</a></small></div>${head}
     <div class="row"><div><div class="lbl">แนว</div><select id="clCStyle">${CL_STYLES.map(([v,l])=>`<option value="${v}" ${v===st?'selected':''}>${l}</option>`).join('')}</select></div>
       <div><div class="lbl">เสียงพากย์</div><select id="clCVoice">${CL_VOICES.map(([v,l])=>`<option value="${v}" ${v===vo?'selected':''}>${l}</option>`).join('')}</select></div></div>
@@ -2226,7 +2227,9 @@ function bindClaude(){
   const setQ=async(v,msg)=>{try{await run('setClipQ',[CUR.id],v);toast(msg);openDetail(CUR.id)}catch(e){toast(errMsg(e),5000)}};
   $('#clCSend').onclick=()=>{const n=$('#clCNote').value.replace(/\s+/g,' ').trim().slice(0,300);setQ(['ขอClaude',$('#clCStyle').value,$('#clCVoice').value,n].join('|'),'ส่งงานให้ Claude แล้ว')};
   if($('#clCCancel'))$('#clCCancel').onclick=()=>setQ('','ยกเลิกงานแล้ว');
-  if($('#clCOk'))$('#clCOk').onclick=()=>setQ('รอลงคลิป','อนุมัติแล้ว → รอลงคลิป');
+  if($('#clCOk'))$('#clCOk').onclick=async()=>{const b=$('#clCOk');b.disabled=true;b.innerHTML='<span class="spin"></span> กำลังตั้งโพสต์...';
+    try{const r=await run('approveClip',CUR.id);toast(r.when?'📅 ตั้งโพสต์ลงเพจ '+r.when+' น. แล้ว':'อนุมัติแล้ว → รอลงคลิป',5000);openDetail(CUR.id)}catch(e){if(/ไม่รู้จักคำสั่ง/.test(errMsg(e))){setQ('รอลงคลิป','อนุมัติแล้ว → รอลงคลิป (อัปเดต Code.gs เพื่อให้ตั้งโพสต์เอง)');return}toast(errMsg(e),7000);b.disabled=false;b.textContent='👍 อนุมัติ → เข้าคิวโพสต์'}};
+  if($('#clCUnsch'))$('#clCUnsch').onclick=async()=>{try{await run('unscheduleClip',CUR.id);toast('ยกเลิกโพสต์แล้ว');openDetail(CUR.id)}catch(e){toast(errMsg(e),5000)}};
   if($('#clCFix'))$('#clCFix').onclick=()=>{$('#clCFixNote').classList.remove('hidden');$('#clCFixSend').classList.remove('hidden');$('#clCFixNote').focus()};
   if($('#clCFixSend'))$('#clCFixSend').onclick=()=>{const r=clParse(CUR.clip_q),n=$('#clCFixNote').value.replace(/\s+/g,' ').trim().slice(0,300);if(!n)return toast('พิมพ์ว่าจะแก้อะไรก่อน');setQ(['ขอClaude',r.style||$('#clCStyle').value,r.voice||$('#clCVoice').value,'แก้: '+n].join('|'),'ส่งให้ Claude แก้แล้ว')};
 }
@@ -2625,7 +2628,7 @@ const HUB=[
   {k:'editor',ic:'🎬',n:'นักตัดต่อ',who:'Gemini TTS + เครื่องนี้',d:'เขียนบท ฮุก เสียงพากย์ ตัดต่อคลิป 9:16',f:p=>['รอตรวจ','อนุมัติแล้ว','ส่งออกแล้ว'].includes(p.status)&&p.cl!=='file'},
   {k:'claude',ic:'🤖',n:'Claude ตัดต่อ',who:'Claude (คลิปสตูดิโอ 15 แนว)',d:'รับงานที่ส่งจากการ์ด 🤖 ทำคลิป AI/ตัดต่อ ส่งกลับมาให้อนุมัติ',f:p=>clReq(p)||clWork(p)},
   {k:'approve',ic:'✅',n:'คุณอนุมัติคลิป',who:'คน',d:'ดูคลิปที่ Claude ทำ กดอนุมัติหรือขอแก้',f:p=>clWait(p)},
-  {k:'poster',ic:'📲',n:'แอดมินลงคลิป',who:'คน (ตั้งเวลา เร็วๆ นี้)',d:'ลง TikTok / Reels / เพจ',f:p=>/^รอลงคลิป/.test(p.cq||'')},
+  {k:'poster',ic:'📲',n:'คิวโพสต์คลิป',who:'ระบบตั้งเวลา (เพจ) + คน (TikTok)',d:'⏰ = ตั้งโพสต์ลงเพจแล้ว · รอลงคลิป = ลงเอง',f:p=>/^รอลงคลิป|^⏰ โพสต์/.test(p.cq||'')},
   {k:'shop',ic:'🏪',n:'แอดมินร้าน',who:'ไฟล์ Mass Upload',d:'ส่งออก Shopee / Lazada / TikTok Shop',f:p=>p.status==='อนุมัติแล้ว'},
   {k:'analyst',ic:'📊',n:'นักวิเคราะห์',who:'เร็วๆ นี้',d:'ดูยอดขาย → ตัวไหนขายดีทำคลิปเพิ่ม',f:()=>false,soon:true}
 ];
