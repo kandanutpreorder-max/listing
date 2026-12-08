@@ -41,20 +41,33 @@ const TTX = (() => {
   /* ---------- จับคู่หมวด ---------- */
   const big = s => { s = String(s || '').replace(/\s+/g, ''); const a = new Set(); for (let i = 0; i < s.length - 1; i++) a.add(s.slice(i, i + 2)); return a; };
   const dice = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; a.forEach(x => b.has(x) && n++); return 2 * n / (a.size + b.size); };
-  function matchCat(p, cats) {
-    const want = String(p.cat_tiktok || p.category || '');
-    if (cats.includes(want)) return want;
-    const segs = want.split(/[>/]/).map(s => s.trim()).filter(Boolean);
-    const leafP = big(segs[segs.length - 1] || want), allP = big(want), title = String(p.title_tiktok || p.name || '');
+  const STOP = new Set(['และ', 'ที่', 'ของ', 'หรือ', 'กับ', 'ไม่', 'ใช่', 'เกี่ยวกับ', 'หมวดหมู่', 'นำมา', 'ซึ่ง', 'อุปกรณ์เสริม', 'เดี่ยว']);
+  // คำที่ลูกค้า/AI ใช้ → คำในชื่อหมวด TikTok
+  const SYN = [[/หิน|แร่|คริสตัล|ฟอสซิล|ควอตซ์|อาเกต|อเมทิสต์/, 'หิน'], [/อัญมณี|เพชรพลอย|ทับทิม|ไพลิน|หยก/, 'พลอย'], [/เซรามิก|ดินเผา|กระเบื้อง|แจกัน|โถ|ไห/, 'เครื่องปั้นดินเผา'],
+    [/จาน|ชาม/, 'จาน'], [/ฟิกเกอร์|figure|โมเดลตัว|ตุ๊กตาปั้น|รูปปั้น|กาชาปอง/i, 'ฟิกเกอร์'], [/แผ่นเสียง|vinyl|ซีดี|\bcd\b|ดีวีดี|dvd/i, 'แผ่นเสียงไวนิล'],
+    [/โปสเตอร์|ภาพพิมพ์/, 'โปสเตอร์'], [/โมเดลรถ|diecast|tomica|hot ?wheels/i, 'Diecast'], [/แสตมป์|ดวงตรา/, 'แสตมป์'], [/ธูป|กำยาน/, 'กระถางธูป'],
+    [/ตราประทับ|ตรายาง|ฮังโกะ|hanko/i, 'ตราประทับ'], [/ภาพวาดจีน|ภาพพู่กันจีน/, 'ภาพวาดจีน'], [/ภาพวาดสีน้ำมัน|ภาพวาด/, 'ภาพวาดตะวันตก'], [/ถ้วยชาเท็มโมกุ|เท็มโมกุ|jianzhan/i, 'Jianzhan'],
+    [/โฟโต้การ์ด|photocard/i, 'โฟโต้การ์ด'], [/การ์ด|card/i, 'การ์ดสะสม']];
+  const SEG = (typeof Intl !== 'undefined' && Intl.Segmenter) ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+  const words = s => SEG ? [...SEG.segment(s)].filter(x => x.isWordLike).map(x => x.segment).filter(w => w.length >= 2 && !STOP.has(w)) : String(s).split(/[\s/]+/).filter(w => w.length >= 2);
+  const GENERIC = new Set(['สะสม', 'ภาพ', 'ไม้', 'กล่อง', 'ซอง', 'ชุด', 'แพ็ก', 'เปิด', 'กีฬา', 'ความบันเทิง', 'วัฒนธรรม', 'สิ่งของ', 'ทาง', 'ตก', 'ตะวัน', 'เครื่อง']);
+  function suggest(p, cats) {
+    const want = String(p.cat_tiktok || '');
+    if (cats.includes(want)) return { cat: want, score: 9, sure: true };
+    const text = [p.title_tiktok, p.name, p.cat_tiktok, p.category, String(p.desc_tiktok || '').slice(0, 300)].join(' ');
+    const tags = SYN.filter(([re]) => re.test(text)).map(x => x[1]);
     let best = '', bs = 0;
     cats.forEach(c => {
-      const cs = c.split('/'), leaf = cs[cs.length - 1];
-      let s = Math.max(dice(leafP, big(leaf)), 0.8 * dice(allP, big(c)));
-      if (leaf.length > 1 && title.includes(leaf)) s += 0.3;
+      const segs = c.split('/'), leaf = segs[segs.length - 1];
+      let s = text.includes(leaf) ? 2 : 0;
+      tags.forEach(t => { if (leaf.includes(t)) s += 1.5; });
+      words(leaf).filter(w => w.length >= 3 && !GENERIC.has(w)).forEach(w => { if (text.includes(w)) s += 0.5; });
+      if (/กีฬา/.test(c) && !/กีฬา|ฟุตบอล|บาส|กอล์ฟ|มวย|นักกีฬา|เบสบอล|เทนนิส/.test(text)) s -= 3;
       if (s > bs) { bs = s; best = c; }
     });
-    return bs >= 0.5 ? best : '';
+    return bs >= 1 ? { cat: best, score: bs, sure: bs >= 1.5 } : { cat: '', score: bs, sure: false };
   }
+  const matchCat = (p, cats) => suggest(p, cats).cat;
 
   /* ---------- แปลงสินค้า -> แถว ---------- */
   const IMG = id => id ? 'https://lh3.googleusercontent.com/d/' + id + '=s1200' : '';
@@ -81,6 +94,7 @@ const TTX = (() => {
     if (!g) warn.push('ไม่มีน้ำหนักพัสดุ');
     if (!base.price) warn.push('ไม่มีราคา');
     if (!im.length) warn.push('ไม่มีรูป');
+    if (/แท้|จากญี่ปุ่น|นำเข้า/.test(base.product_name)) warn.push('ชื่อมีคำว่า แท้/จากญี่ปุ่น/นำเข้า (ควรเลี่ยง)');
     const vs = p.variantsArr || [];
     const rows = vs.length ? vs.map(v => Object.assign({}, base, {
       property_name_1: p.variation_name || 'ตัวเลือก', property_value_1: v.name, property_1_image: IMG(v.photo),
@@ -136,5 +150,6 @@ const TTX = (() => {
     const blob = await T.z.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     return { blob, report, rows: rn - 7, cats: ctx.cats };
   }
-  return { fill, matchCat };
+  async function categories(buf) { const T = await open(buf); return readCol(T, 'Category', 0); }
+  return { fill, matchCat, suggest, categories };
 })();

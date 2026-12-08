@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,800;1,900&family=Pattaya&family=Sriracha&family=Mitr:wght@400;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="tiktok-tpl.js?v=1"></script>
+<script src="tiktok-tpl.js?v=2"></script>
 <style>
 :root{--brand:#c2410c;--brand2:#fb923c;--bg:#fff7ed;--card:#fff;--ink:#1f2937;--mute:#6b7280;--line:#fed7aa;--ok:#16a34a;--warn:#ca8a04;--err:#dc2626}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -2088,6 +2088,27 @@ $('#ttFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
     await TTDB.set('buf',buf);await TTDB.set('name',f.name);$('#ttName').textContent=f.name;toast('ใช้เทมเพลตใหม่แล้ว: '+f.name,3000)}
   catch(err){toast('ไฟล์นี้ไม่ใช่ Excel เทมเพลตของ TikTok',4000)}e.target.value=''};
 async function ttTplBuf(){const b=await TTDB.get('buf');if(b)return b;const r=await fetch('tpl/tiktok_template.xlsx');if(!r.ok)throw new Error('โหลดเทมเพลต TikTok ไม่ได้');return r.arrayBuffer()}
+/* จัดหมวด TikTok: เดาให้จากชื่อ/รายละเอียด → คนตรวจ/เปลี่ยน → จำไว้ในช่อง หมวด TikTok ของสินค้า */
+function ttPickCats(ps,cats){return new Promise(done=>{
+  const sg=ps.map(p=>TTX.suggest(p,cats));
+  const opt=sel=>'<option value="">— ยังไม่เลือก —</option>'+cats.map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('');
+  const box=document.createElement('div');box.className='card';box.id='ttPick';
+  box.innerHTML=`<b>📂 จัดหมวด TikTok (${ps.length} ชิ้น)</b><div class="hint">ระบบเลือกให้จากชื่อสินค้าแล้ว 🟢 = มั่นใจ 🟡 = เดา ตรวจด้วย 🔴 = ไม่มีหมวดที่ตรงในเทมเพลตนี้ · เลือกแล้วระบบจำไว้ ครั้งหน้าไม่ต้องเลือกซ้ำ</div>
+    <div class="row" style="margin:8px 0"><select id="ttAll" style="flex:1">${opt('')}</select><button class="btn sm" id="ttAllBtn">ใช้กับทุกชิ้น</button></div>
+    <div style="max-height:50vh;overflow:auto">${ps.map((p,i)=>`<div style="padding:6px 0;border-bottom:1px solid #eee">
+      <div style="font-size:13px"><span data-dot="${i}">${sg[i].cat?(sg[i].sure?'🟢':'🟡'):'🔴'}</span> <b>${esc(p.id)}</b> ${esc((p.title_tiktok||p.name||'').slice(0,60))}</div>
+      <select data-i="${i}" style="width:100%">${opt(sg[i].cat)}</select></div>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="ttGo">✅ สร้างไฟล์ TikTok</button><button class="btn" id="ttCancel">ยกเลิก</button></div>`;
+  $('#expOut').prepend(box);box.scrollIntoView({behavior:'smooth',block:'start'});
+  const sels=[...box.querySelectorAll('select[data-i]')];
+  sels.forEach(x=>x.onchange=()=>{box.querySelector(`[data-dot="${x.dataset.i}"]`).textContent=x.value?'🟢':'🔴'});
+  box.querySelector('#ttAllBtn').onclick=()=>{const v=box.querySelector('#ttAll').value;if(!v)return;sels.forEach(x=>{x.value=v;x.onchange()})};
+  box.querySelector('#ttCancel').onclick=()=>{box.remove();done(false)};
+  box.querySelector('#ttGo').onclick=async()=>{
+    const g=box.querySelector('#ttGo');g.disabled=true;g.innerHTML='<span class="spin"></span> บันทึกหมวด...';
+    for(const x of sels){const p=ps[+x.dataset.i];if(x.value&&x.value!==p.cat_tiktok){try{await run('updateProduct',p.id,{cat_tiktok:x.value})}catch(e){}}p.cat_tiktok=x.value||p.cat_tiktok}
+    box.remove();done(true)};
+})}
 async function exportTiktok(b){
   const inc=$('#incExp').checked;
   const ids=LIST.filter(x=>(x.status==='อนุมัติแล้ว'||x.status==='ส่งออกแล้ว')&&(inc||!x.exp.tiktok)).map(x=>x.id);
@@ -2096,6 +2117,9 @@ async function exportTiktok(b){
   const worker=async()=>{while(i<ids.length){const id=ids[i++];ps.push(await run('getProduct',id));b.innerHTML=`<span class="spin"></span> ดึงข้อมูล ${ps.length}/${ids.length}`}};
   await Promise.all([worker(),worker(),worker()]);
   ps.sort((a,c)=>ids.indexOf(a.id)-ids.indexOf(c.id));
+  const cats=await TTX.categories(buf);
+  b.innerHTML='<span class="spin"></span> รอเลือกหมวด...';
+  const ok=await ttPickCats(ps,cats);if(!ok)return;
   b.innerHTML='<span class="spin"></span> กรอกเทมเพลต...';
   const res=await TTX.fill(buf,ps);
   b.innerHTML='<span class="spin"></span> เปิดสิทธิ์รูป...';
