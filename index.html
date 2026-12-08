@@ -14,6 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,800;1,900&family=Pattaya&family=Sriracha&family=Mitr:wght@400;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="tiktok-tpl.js?v=1"></script>
 <style>
 :root{--brand:#c2410c;--brand2:#fb923c;--bg:#fff7ed;--card:#fff;--ink:#1f2937;--mute:#6b7280;--line:#fed7aa;--ok:#16a34a;--warn:#ca8a04;--err:#dc2626}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -249,6 +250,8 @@ details.sec[open]>summary{margin-bottom:8px}
     <div class="hint" style="margin-bottom:12px">ระบบจะรวมสินค้าที่ <b>อนุมัติแล้ว</b> เป็นไฟล์ Excel แยกแต่ละแพลตฟอร์ม แล้วนำไปวางในไฟล์ Mass Upload ของ Seller Center (ดาวน์โหลดตามหมวดหมู่ในเมนูเพิ่มสินค้าหลายรายการ) เลือกหมวดหมู่ตามที่ AI แนะนำ แล้วอัปโหลด</div>
     <button class="btn exbtn" data-p="shopee"><span>🟠 Shopee</span><span id="c-shopee">0 ชิ้น</span></button>
     <button class="btn exbtn" data-p="tiktok"><span>⚫ TikTok Shop</span><span id="c-tiktok">0 ชิ้น</span></button>
+    <div class="hint" style="margin:-4px 0 10px 6px">📄 เทมเพลต TikTok: <b id="ttName">ของสะสม (ไฟล์ที่ให้มา 8 ธ.ค.)</b> · <label class="btn sm" style="display:inline-block">เปลี่ยนเทมเพลต<input type="file" accept=".xlsx" id="ttFile" hidden></label>
+      <br><small>ไฟล์ที่ได้ = เทมเพลตของ TikTok ที่กรอกให้แล้ว อัปโหลดเข้า Seller Center ได้เลย · หมวดเลือกได้เฉพาะหมวดที่อยู่ในเทมเพลต</small></div>
     <button class="btn exbtn" data-p="lazada"><span>🔵 Lazada</span><span id="c-lazada">0 ชิ้น</span></button>
     <label class="sw"><input type="checkbox" id="incExp"><span>รวมสินค้าที่เคยส่งออกแล้วด้วย</span></label>
   </div>
@@ -2076,8 +2079,38 @@ function renderExpCounts(){
   });
 }
 $('#incExp').onchange=renderExpCounts;
+/* ---------- TikTok: กรอกลงเทมเพลต Batch Upload จริง ---------- */
+const TTDB={get:k=>new Promise(r=>{try{const q=indexedDB.open('ttTpl',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>{const g=q.result.transaction('f').objectStore('f').get(k);g.onsuccess=()=>r(g.result);g.onerror=()=>r(null)};q.onerror=()=>r(null)}catch(e){r(null)}}),
+  set:(k,v)=>new Promise(r=>{try{const q=indexedDB.open('ttTpl',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>{const t=q.result.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=()=>r(true)};q.onerror=()=>r(false)}catch(e){r(false)}})};
+TTDB.get('name').then(n=>{if(n)$('#ttName').textContent=n});
+$('#ttFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const buf=await f.arrayBuffer();const z=await JSZip.loadAsync(buf);if(!z.file('xl/workbook.xml'))throw 0;
+    await TTDB.set('buf',buf);await TTDB.set('name',f.name);$('#ttName').textContent=f.name;toast('ใช้เทมเพลตใหม่แล้ว: '+f.name,3000)}
+  catch(err){toast('ไฟล์นี้ไม่ใช่ Excel เทมเพลตของ TikTok',4000)}e.target.value=''};
+async function ttTplBuf(){const b=await TTDB.get('buf');if(b)return b;const r=await fetch('tpl/tiktok_template.xlsx');if(!r.ok)throw new Error('โหลดเทมเพลต TikTok ไม่ได้');return r.arrayBuffer()}
+async function exportTiktok(b){
+  const inc=$('#incExp').checked;
+  const ids=LIST.filter(x=>(x.status==='อนุมัติแล้ว'||x.status==='ส่งออกแล้ว')&&(inc||!x.exp.tiktok)).map(x=>x.id);
+  if(!ids.length){$('#expOut').insertAdjacentHTML('afterbegin','<div class="card hint">TikTok Shop: ไม่มีสินค้าที่อนุมัติรอส่งออก</div>');return}
+  const buf=await ttTplBuf();const ps=[];let i=0;
+  const worker=async()=>{while(i<ids.length){const id=ids[i++];ps.push(await run('getProduct',id));b.innerHTML=`<span class="spin"></span> ดึงข้อมูล ${ps.length}/${ids.length}`}};
+  await Promise.all([worker(),worker(),worker()]);
+  ps.sort((a,c)=>ids.indexOf(a.id)-ids.indexOf(c.id));
+  b.innerHTML='<span class="spin"></span> กรอกเทมเพลต...';
+  const res=await TTX.fill(buf,ps);
+  b.innerHTML='<span class="spin"></span> เปิดสิทธิ์รูป...';
+  let bak=null;try{bak=await run('exportPlatform','tiktok',inc)}catch(e){}
+  const name='TikTok_BatchUpload_'+new Date().toISOString().slice(0,10)+'.xlsx';dl(res.blob,name);
+  const bad=res.report.filter(r=>r.warn.length);
+  $('#expOut').insertAdjacentHTML('afterbegin',`<div class="card"><b>⚫ TikTok Shop</b> — ${ps.length} สินค้า (${res.rows} แถว) ⬇️ ดาวน์โหลดแล้ว: ${esc(name)}
+    ${bak&&bak.sheetUrl?` · <a href="${bak.sheetUrl}" target="_blank">สำรองใน Google Sheet</a>`:''}
+    ${bad.length?`<div class="note" style="margin-top:8px">⚠️ ต้องแก้ในไฟล์ก่อนอัปโหลด ${bad.length} ชิ้น:<br>${bad.map(r=>`• ${esc(r.id)} ${esc((r.name||'').slice(0,40))}: ${esc(r.warn.join(', '))}`).join('<br>')}
+      <br><small>หมวดไม่ตรง = เทมเพลตนี้ไม่มีหมวดของสินค้า → ดาวน์โหลดเทมเพลตที่เลือกหมวดนั้นจาก Seller Center แล้วกด "เปลี่ยนเทมเพลต" แล้วส่งออกใหม่ (ติ๊ก "รวมสินค้าที่เคยส่งออกแล้ว")</small></div>`:'<div class="hint">✅ ครบทุกช่องที่บังคับ</div>'}</div>`);
+  loadList();
+}
 $$('.exbtn[data-p]').forEach(b=>b.onclick=async()=>{
-  const p=b.dataset.p;b.disabled=true;const old=b.innerHTML;b.innerHTML='<span class="spin"></span> กำลังสร้างไฟล์...';
+  const p=b.dataset.p;b.disabled=true;
+  if(p==='tiktok'){const old=b.innerHTML;try{await exportTiktok(b)}catch(e){toast(errMsg(e),5000)}b.disabled=false;b.innerHTML=old;return}const old=b.innerHTML;b.innerHTML='<span class="spin"></span> กำลังสร้างไฟล์...';
   try{
     const r=await run('exportPlatform',p,$('#incExp').checked);
     const name={shopee:'Shopee',tiktok:'TikTok Shop',lazada:'Lazada'}[p];
